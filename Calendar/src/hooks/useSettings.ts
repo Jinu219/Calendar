@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { CalendarFeed, Settings } from "../types";
 import { loadJson, persistItem } from "../utils";
+import { useStorageListener } from "./useSharedStorage";
 import {
   DEFAULT_SETTINGS,
   FONT_SIZE_MAX,
@@ -141,21 +142,15 @@ const applyFontSize = (fontSize: number) => {
  * settings and follow changes made in the calendar window; saving stays with
  * the calendar so no window writes back an older copy.
  */
-export function useFollowTextSettings() {
-  useEffect(() => {
-    const apply = () => {
-      const settings = loadSettings();
-      applyFontFamily(settings.fontFamily);
-      applyFontSize(settings.fontSize);
-    };
+const applyTextSettings = () => {
+  const settings = loadSettings();
+  applyFontFamily(settings.fontFamily);
+  applyFontSize(settings.fontSize);
+};
 
-    apply();
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === SETTINGS_KEY || event.key === null) apply();
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+export function useFollowTextSettings() {
+  useEffect(applyTextSettings, []);
+  useStorageListener(SETTINGS_KEY, applyTextSettings);
 }
 
 export function useSettings() {
@@ -177,7 +172,7 @@ export function useSettings() {
     };
   }, []);
 
-  // The tray menu can flip autostart too (lib.rs emits this); follow it so the
+  // The tray menu can flip autostart too (tray.rs emits this); follow it so the
   // switch never shows the opposite of the OS setting.
   useEffect(() => {
     const unlistenPromise = listen<boolean>(AUTOSTART_CHANGED_EVENT, ({ payload }) => {

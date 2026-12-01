@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import type { Memo } from "../types";
 import { DEFAULT_MEMO_COLOR, MEMOS_KEY } from "../constants";
-import { createId, persistItem } from "../utils";
+import { createId } from "../utils";
+import { useSharedJsonState } from "./useSharedStorage";
 
 const nowIso = () => new Date().toISOString();
 
@@ -56,51 +57,11 @@ const loadMemos = (): Memo[] => {
 };
 
 export function useMemos() {
-  const [memos, setMemos] = useState<Memo[]>(() => loadMemos());
-  // The memos JSON this window last read from or wrote to storage. Both the
-  // calendar and every memo window use this hook; without it a window saved
-  // again what another window had just saved, and because storage events
-  // arrive late, that echo could be an older version that overwrote the text
-  // being typed (lost characters, broken Hangul composition).
-  const syncedJsonRef = useRef<string | null>(localStorage.getItem(MEMOS_KEY));
-
-  useEffect(() => {
-    const json = JSON.stringify(memos);
-    if (json === syncedJsonRef.current) return;
-
-    syncedJsonRef.current = json;
-    try {
-      persistItem(MEMOS_KEY, json);
-    } catch (error) {
-      console.error("Failed to persist memos:", error);
-    }
-  }, [memos]);
-
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== MEMOS_KEY && event.key !== null) return;
-
-      // Read what is saved now rather than event.newValue: the other window may
-      // have saved again since this event was queued.
-      const raw = localStorage.getItem(MEMOS_KEY);
-      if (raw === syncedJsonRef.current) return;
-
-      try {
-        const next = raw ? normalizeMemos(JSON.parse(raw)) : [createMemo()];
-        // Taken from storage, so the save effect must not write it back.
-        syncedJsonRef.current = JSON.stringify(next);
-        setMemos(next);
-      } catch {
-        // ignore invalid external storage changes
-      }
-    };
-
-    window.addEventListener("storage", handleStorage);
-
-    return () => {
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, []);
+  // Shared with the memo window and every detached memo window: this window
+  // saves only its own edits and takes the others’ without saving them back.
+  const [memos, setMemos] = useSharedJsonState<Memo[]>(MEMOS_KEY, loadMemos, raw =>
+    raw ? normalizeMemos(JSON.parse(raw)) : [createMemo()]
+  );
 
   const addMemo = useCallback(() => {
     const memo = createMemo();
