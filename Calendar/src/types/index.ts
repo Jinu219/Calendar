@@ -143,6 +143,8 @@ export interface Settings {
   allDayReminderTime: string;
   /** Announce todos due tomorrow (at allDayReminderTime). */
   todoDueReminder: boolean;
+  /** Ring the reminder chime from the app with each notification (off = silent banner). */
+  reminderSound: boolean;
 
   autoBackup: boolean;
   autoUpdateCheck: boolean;

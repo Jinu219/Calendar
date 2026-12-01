@@ -119,6 +119,9 @@ export function installBrowserPreviewMocks() {
       case "open_url":
         window.open(String((args as { url?: string })?.url ?? ""), "_blank", "noopener");
         return null;
+      // Reminder chime: nothing to play in the browser.
+      case "play_reminder_sound":
+        return true;
       // Any subscription URL gets a small demo calendar, to exercise the feed UI.
       case "fetch_calendar_feed":
         return DEMO_ICS;

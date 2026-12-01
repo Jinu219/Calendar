@@ -138,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderMinutesBefore: 10,
   allDayReminderTime: "09:00",
   todoDueReminder: true,
+  reminderSound: true,
 
   autoBackup: true,
   autoUpdateCheck: true,

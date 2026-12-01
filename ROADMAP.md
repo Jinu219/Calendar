@@ -90,6 +90,8 @@
 | 자정 넘긴 절전 뒤 놓친 알림, 업데이트 확인을 실행 중에도 하루 한 번, Notion 자동 내보내기 재시도, BOM 붙은 백업 가져오기 | `useReminders`, `useAutoUpdate`, `CalendarPage`, `useBackup` |
 | 배율 다른 모니터에서 창 크기, 최소화된 창 되살리기, 트레이↔설정 시작 프로그램 일치, inbox 중복 추가, ICS 무한 로딩 | `lib.rs`, `useWindowPosition`, `useSettings`, `inbox.rs`, `storage.rs` |
 | 메모 링크: 주소·`[글자](주소)`를 링크로, 누르면 기본 브라우저(http/https만) | `memoFormat.ts` `parseInline`, `MemoRichView.tsx`, `links.rs` |
+| 알림 소리: 알림이 무음(`<audio silent>`)으로 가던 것을 앱이 직접 울리게(시스템 소리 음소거와 무관, 방해 금지 땐 조용히), 설정 → 일정 → 알림 소리 끄기·들어보기 | `useReminders.ts`, `sound.rs`, `SettingsDrawer.tsx` |
+| 알림이 정각보다 최대 20초 늦던 것을 Rust 타이머로 정각에(시작 메뉴 바로가기의 옛 앱 이름표 때문에 알림 센터에 안 보이던 것도 확인·수정) | `reminderPlan.ts`, `useReminders.ts`, `wake.rs` |
 
 ### Notion 내보내기 (2026-11)
 

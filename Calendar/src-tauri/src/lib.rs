@@ -19,8 +19,10 @@ mod hotkey;
 mod inbox;
 mod links;
 mod notion;
+mod sound;
 mod storage;
 mod vault;
+mod wake;
 
 #[cfg(target_os = "windows")]
 use windows::Win32::{
@@ -405,6 +407,8 @@ pub fn run() {
             storage::fetch_calendar_feed,
             inbox::take_inbox,
             links::open_url,
+            sound::play_reminder_sound,
+            wake::schedule_reminder_wake,
             gemini::set_gemini_api_key,
             gemini::has_gemini_api_key,
             gemini::delete_gemini_api_key,

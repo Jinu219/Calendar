@@ -64,6 +64,7 @@ export const normalizeSettings = (value: unknown): Settings => {
       ? saved.allDayReminderTime as string
       : DEFAULT_SETTINGS.allDayReminderTime,
     todoDueReminder: pick("todoDueReminder"),
+    reminderSound: pick("reminderSound"),
     autoBackup: pick("autoBackup"),
     autoUpdateCheck: pick("autoUpdateCheck"),
     colorLabels: normalizeColorLabels(saved.colorLabels),

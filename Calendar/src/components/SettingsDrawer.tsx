@@ -21,12 +21,12 @@ import type { FeedStatus } from "../hooks/useCalendarFeeds";
 import type { InboxReceipt } from "../hooks/useAssistantInbox";
 import type { NotionFeatures } from "../hooks/useNotion";
 import type { GeminiFeatures } from "../hooks/useGemini";
-import { formatShortDate } from "../utils";
+import { formatShortDate, playReminderSound } from "../utils";
 import { FeedSettings } from "./FeedSettings";
 import { GeminiSettings } from "./GeminiSettings";
 import { NotionSettings } from "./NotionSettings";
 import { SegmentedControl } from "./SegmentedControl";
-import { SelectRow, SettingGroup, SettingRow, SliderRow, SwitchRow } from "./SettingControls";
+import { SelectRow, SettingGroup, SettingRow, SliderRow, Switch, SwitchRow } from "./SettingControls";
 import { ThemePicker } from "./ThemePicker";
 
 interface SettingsDrawerProps {
@@ -331,6 +331,19 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onChange={value => onSetSetting("allDayReminderTime", value)}
                   />
                   <SwitchRow label="할 일 마감 전날" checked={settings.todoDueReminder} onChange={value => onSetSetting("todoDueReminder", value)} />
+                  <SettingRow label="알림 소리">
+                    {settings.reminderSound && (
+                      <button
+                        type="button"
+                        className="set-btn"
+                        title="볼륨 믹서의 Calendar 음량으로 울려요"
+                        onClick={() => { playReminderSound(true).catch(error => console.error("Failed to play the reminder sound:", error)); }}
+                      >
+                        들어보기
+                      </button>
+                    )}
+                    <Switch label="알림 소리" checked={settings.reminderSound} onChange={value => onSetSetting("reminderSound", value)} />
+                  </SettingRow>
                 </>
               )}
             </SettingGroup>
