@@ -12,7 +12,7 @@
 | 지난 할 일 이월("오늘로", "모두 오늘로") | `TodoPanel`, `useTodos.carryOverTodos` |
 | 검색(Ctrl+F) | `src/components/SearchModal.tsx` |
 | 카테고리(색상 이름) + 🏷 필터 | `CategoryFilter.tsx`, 설정 → 카테고리 |
-| 트레이 한 번 클릭, 전역 단축키(Win+Alt+C / Ctrl+Alt+C), "오늘 남은 일정 N개" 툴팁 | `lib.rs`, `hotkey.rs`, `useTrayStatus.ts` |
+| 트레이 한 번 클릭, 전역 단축키(Win+Alt+C / Ctrl+Alt+C), "오늘 남은 일정 N개" 툴팁 | `tray.rs`, `hotkey.rs`, `useTrayStatus.ts` |
 | 업데이트 하루 한 번 자동 확인 → 토스트에서 바로 설치 | `useAutoUpdate.ts` |
 | ICS/webcal 구독(읽기 전용, 6시간마다 갱신) | `icsUtils.ts`, `useCalendarFeeds.ts`, `FeedSettings.tsx` |
 | 밤(다크)·고대비 테마 | `constants`, `App.css` |
@@ -88,10 +88,20 @@
 | 대화상자 Tab이 뒤 화면으로 새던 문제, 🏷 팝업 클릭이 창 끌기가 되던 문제, 반복 간격 입력 | `ModalShell.tsx`, `TitleBar.tsx`, `EventForm.tsx` |
 | 옛 마감 시각(todoTime)이 새 시간보다 우선하던 문제, 잘못된 시각 값 거르기 | `timingToFields`, `EditTodoModal.tsx`, `normalizeTodos.ts` |
 | 자정 넘긴 절전 뒤 놓친 알림, 업데이트 확인을 실행 중에도 하루 한 번, Notion 자동 내보내기 재시도, BOM 붙은 백업 가져오기 | `useReminders`, `useAutoUpdate`, `CalendarPage`, `useBackup` |
-| 배율 다른 모니터에서 창 크기, 최소화된 창 되살리기, 트레이↔설정 시작 프로그램 일치, inbox 중복 추가, ICS 무한 로딩 | `lib.rs`, `useWindowPosition`, `useSettings`, `inbox.rs`, `storage.rs` |
+| 배율 다른 모니터에서 창 크기, 최소화된 창 되살리기, 트레이↔설정 시작 프로그램 일치, inbox 중복 추가, ICS 무한 로딩 | `window.rs`, `tray.rs`, `useWindowPosition`, `useSettings`, `inbox.rs`, `storage.rs` |
 | 메모 링크: 주소·`[글자](주소)`를 링크로, 누르면 기본 브라우저(http/https만) | `memoFormat.ts` `parseInline`, `MemoRichView.tsx`, `links.rs` |
 | 알림 소리: 알림이 무음(`<audio silent>`)으로 가던 것을 앱이 직접 울리게(시스템 소리 음소거와 무관, 방해 금지 땐 조용히), 설정 → 일정 → 알림 소리 끄기·들어보기 | `useReminders.ts`, `sound.rs`, `SettingsDrawer.tsx` |
 | 알림이 정각보다 최대 20초 늦던 것을 Rust 타이머로 정각에(시작 메뉴 바로가기의 옛 앱 이름표 때문에 알림 센터에 안 보이던 것도 확인·수정) | `reminderPlan.ts`, `useReminders.ts`, `wake.rs` |
+
+### 구조 정리 (2026-12-01)
+
+| 내용 | 위치 |
+|---|---|
+| `CalendarPage` 1,014줄 → 577줄: 동작을 훅 7개로(날짜 이동, 수정·삭제, 선택 항목, 빠른 추가, 실행 취소 토스트, Notion, 백업·업데이트), 설정 화면에는 백업·업데이트를 묶음으로 | `src/hooks/use*.ts`, `SettingsDrawer.tsx` |
+| `MemoBoard` 684줄 → 250줄: 탭·편집기·다른 창 안내·분리 창 관리·삭제 되돌리기로 | `MemoTabs`, `MemoEditor`, `MemoElsewhere`, `useDetachedMemoWindows`, `useMemoDeleteUndo` |
+| 창끼리 데이터 맞추기를 한 곳으로(되저장 금지 규칙) | `useSharedStorage.ts` |
+| `lib.rs` 514줄 → 102줄: 창 동작과 트레이를 나눔 | `window.rs`, `tray.rs` |
+| "다시 실행했어요" 토스트가 실행 취소 직후 바로 사라지던 문제 | `useHistoryToast.ts` |
 
 ### Notion 내보내기 (2026-11)
 

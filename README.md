@@ -98,7 +98,7 @@ npm run tauri build
 Calendar/
 ├── src/
 │   ├── components/   # 캘린더, 할 일, 설정, 메모 UI
-│   ├── hooks/        # 상태, 저장소, 창 동작
+│   ├── hooks/        # 상태, 저장소, 창 동작, 화면 동작 묶음(이동·수정·빠른 추가 등)
 │   ├── pages/        # 메인 창과 메모 창 조합
 │   ├── utils/        # 날짜, 반복 회차 계산, 공휴일, 음력, 식별자
 │   ├── mcp/          # Claude가 쓰는 MCP 도구 정의(순수 함수)
@@ -108,7 +108,12 @@ Calendar/
 │   └── types/        # 공유 TypeScript 타입
 ├── mcp/server.mjs    # Claude용 MCP 서버(stdio) — npm run build:mcp로 mcp/dist에 묶음
 └── src-tauri/
-    ├── src/lib.rs    # 트레이와 Windows 창 동작
+    ├── src/lib.rs    # 앱 시작, 명령 등록
+    ├── src/window.rs  # 바탕화면 위젯 창 동작(스냅 막기, 창 레벨)
+    ├── src/tray.rs    # 트레이 메뉴·툴팁, 시작 프로그램
+    ├── src/sound.rs   # 알림 소리(앱 자체 음량, 방해 금지 존중)
+    ├── src/wake.rs    # 알림 정각 깨우기
+    ├── src/links.rs   # 메모 링크를 기본 브라우저로
     ├── src/storage.rs # 데이터 파일 미러, 자동 백업, ICS 다운로드
     ├── src/hotkey.rs  # 전역 단축키
     ├── src/inbox.rs   # Claude 대화에서 온 추가 요청(inbox 폴더) 가져오기
