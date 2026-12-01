@@ -16,7 +16,7 @@ import {
   TODAY_STYLES,
   TODO_COLORS,
 } from "../constants";
-import type { UpdateStatus } from "../hooks/useAutoUpdate";
+import type { BackupControls, UpdateControls } from "../hooks/useDataControls";
 import type { FeedStatus } from "../hooks/useCalendarFeeds";
 import type { InboxReceipt } from "../hooks/useAssistantInbox";
 import type { NotionFeatures } from "../hooks/useNotion";
@@ -39,16 +39,10 @@ interface SettingsDrawerProps {
   filteredFonts: string[];
   fontSearch: string;
   onFontSearchChange: (search: string) => void;
-  onExportData: () => void;
-  onImportData: () => void;
-  isExporting: boolean;
-  isImporting: boolean;
-  updateStatus: UpdateStatus;
-  onCheckForUpdate: () => void;
-  onInstallUpdate: () => void;
-  lastAutoBackup: string | null;
-  onBackupNow: () => void;
-  onOpenBackupFolder: () => void;
+  /** Backup files: export / import, automatic daily backup. */
+  backup: BackupControls;
+  /** App update check and install. */
+  update: UpdateControls;
   feedStatusFor: (id: string) => FeedStatus;
   onRefreshFeeds: (id?: string) => void;
   /** The system-wide show/hide shortcut that got registered, if any. */
@@ -89,16 +83,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   filteredFonts,
   fontSearch,
   onFontSearchChange,
-  onExportData,
-  onImportData,
-  isExporting,
-  isImporting,
-  updateStatus,
-  onCheckForUpdate,
-  onInstallUpdate,
-  lastAutoBackup,
-  onBackupNow,
-  onOpenBackupFolder,
+  backup,
+  update,
   feedStatusFor,
   onRefreshFeeds,
   globalShortcut,
@@ -118,9 +104,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     }
   };
 
+  const { isExporting, isImporting, lastAutoBackup } = backup;
+  const updateStatus = update.status;
+
   const handleImportClick = () => {
     if (window.confirm("백업 파일을 가져오면 현재 일정·메모·설정이 모두 덮어써집니다. 계속할까요?")) {
-      onImportData();
+      backup.importData();
     }
   };
 
@@ -430,7 +419,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <SettingGroup title="백업">
               <SettingRow label="파일로">
                 <div className="btn-row">
-                  <button type="button" className="set-btn" disabled={isExporting} onClick={onExportData}>
+                  <button type="button" className="set-btn" disabled={isExporting} onClick={backup.exportData}>
                     {isExporting ? "…" : "내보내기"}
                   </button>
                   <button type="button" className="set-btn" disabled={isImporting} onClick={handleImportClick}>
@@ -441,8 +430,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <SwitchRow label="매일 자동 백업" checked={settings.autoBackup} onChange={value => onSetSetting("autoBackup", value)} />
               <SettingRow label={lastAutoBackup ? `마지막 ${formatShortDate(lastAutoBackup)}` : "자동 백업 없음"}>
                 <div className="btn-row">
-                  <button type="button" className="set-btn" onClick={onBackupNow}>지금</button>
-                  <button type="button" className="set-btn" onClick={onOpenBackupFolder}>폴더</button>
+                  <button type="button" className="set-btn" onClick={backup.backupNow}>지금</button>
+                  <button type="button" className="set-btn" onClick={backup.openBackupFolder}>폴더</button>
                 </div>
               </SettingRow>
             </SettingGroup>
@@ -450,13 +439,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <SettingGroup title="업데이트">
               <SettingRow label={updateStatusLabel || "새 버전"}>
                 {updateStatus.state === "available" ? (
-                  <button type="button" className="set-btn primary" onClick={onInstallUpdate}>설치</button>
+                  <button type="button" className="set-btn primary" onClick={update.install}>설치</button>
                 ) : (
                   <button
                     type="button"
                     className="set-btn"
                     disabled={updateStatus.state === "checking" || updateStatus.state === "installing"}
-                    onClick={onCheckForUpdate}
+                    onClick={update.check}
                   >
                     확인
                   </button>
