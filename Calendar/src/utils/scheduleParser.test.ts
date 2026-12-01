@@ -99,6 +99,25 @@ describe("repeats", () => {
   ])("%s", (input, expected) => {
     expect(parse(input).event).toMatchObject(expected);
   });
+
+  it("reads a particle after the weekdays", () => {
+    expect(parse("매주 월수에 운동").event).toMatchObject({ title: "운동", repeat: "weekly", repeatDays: [1, 3] });
+  });
+});
+
+describe("dates around the end of a month or year", () => {
+  it.each([
+    // In December, "N일" that has passed and "다음 달" roll into January.
+    ["5일 치과", "2026-12-24", { title: "치과", date: "2027-01-05" }],
+    ["매달 5일 월세", "2026-12-24", { title: "월세", date: "2027-01-05", repeat: "monthly" }],
+    ["다음 달 15일 회의", "2026-12-10", { title: "회의", date: "2027-01-15" }],
+    // A day this month doesn't have goes to the next month that has it.
+    ["매달 31일 정산", "2026-11-24", { title: "정산", date: "2026-12-31", repeat: "monthly" }],
+    // 2월 29일 goes to the next leap year.
+    ["매년 2월 29일 생일", "2026-11-24", { title: "생일", date: "2028-02-29", repeat: "yearly" }],
+  ])("%s on %s", (input, today, expected) => {
+    expect(parse(input, { today, selectedDate: today }).event).toMatchObject(expected);
+  });
 });
 
 describe("the rest", () => {

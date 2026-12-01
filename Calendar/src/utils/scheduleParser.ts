@@ -38,23 +38,42 @@ const DAY_LIST = `${DAY_CHAR}(?:\\s*[,·/]?\\s*${DAY_CHAR})*`;
 // Dates
 // ───────────────────────────────────────────────────────────
 
+/** A real calendar date, or null ("2월 30일", "13월 1일"). */
 const ymd = (year: number, month: number, day: number): string | null => {
   const d = new Date(year, month - 1, day);
   return d.getMonth() === month - 1 && d.getDate() === day ? fmtDate(d) : null;
 };
 
-/** This year's date, or next year's when it was more than a month ago ("1/5" said in December). */
+/** `day` in month `month` counted from January of `year`; the month may run past 12 ("다음 달" in December). */
+const dayInMonth = (year: number, month: number, day: number): string | null => {
+  const first = new Date(year, month - 1, 1);
+  return ymd(first.getFullYear(), first.getMonth() + 1, day);
+};
+
+/**
+ * This year's date, or next year's when it was more than a month ago ("1/5"
+ * said in December). A date this year doesn't have (2월 29일) goes to the
+ * next year that has it.
+ */
 const upcomingMonthDay = (month: number, day: number, today: string): string | null => {
   const year = parseLocalDate(today).getFullYear();
   const date = ymd(year, month, day);
-  return date && daysBetween(date, today) > 30 ? ymd(year + 1, month, day) : date;
+  if (date && daysBetween(date, today) <= 30) return date;
+  for (let next = year + 1; next <= year + 8; next += 1) {
+    const later = ymd(next, month, day);
+    if (later) return later;
+  }
+  return null;
 };
 
-/** This month's day, or next month's when it has passed. */
+/** The first month from this one that has `day` not yet passed: "31일" in November → 12/31, "5일" on 12/24 → 1/5. */
 const upcomingDayOfMonth = (day: number, today: string): string | null => {
   const t = parseLocalDate(today);
-  const date = ymd(t.getFullYear(), t.getMonth() + 1, day);
-  return date && date < today ? ymd(t.getFullYear(), t.getMonth() + 2, day) : date;
+  for (let ahead = 0; ahead < 12; ahead += 1) {
+    const date = dayInMonth(t.getFullYear(), t.getMonth() + 1 + ahead, day);
+    if (date && date >= today) return date;
+  }
+  return null;
 };
 
 /** The nearest such weekday on or after `from`. */
@@ -90,7 +109,7 @@ const DATE_RULES: DateRule[] = [
     re: /(이번|다음)\s*달\s*(\d{1,2})\s*일/,
     resolve: (m, t) => {
       const d = parseLocalDate(t);
-      return ymd(d.getFullYear(), d.getMonth() + 1 + (m[1] === "다음" ? 1 : 0), +m[2]);
+      return dayInMonth(d.getFullYear(), d.getMonth() + 1 + (m[1] === "다음" ? 1 : 0), +m[2]);
     },
   },
   { re: /(?:이번\s*)?주말/, resolve: (_m, t) => nextWeekday(t, 6) },
@@ -219,7 +238,8 @@ const REPEAT_RULES: { re: RegExp; read: (m: RegExpExecArray) => Repeat }[] = [
   { re: /매주\s*주말|주말\s*마다/, read: () => ({ repeat: "weekly", days: [0, 6] }) },
   { re: /매주\s*평일|평일\s*마다|매\s*평일|평일(?:에)?(?![가-힣])/, read: () => ({ repeat: "weekdays" }) },
   {
-    re: new RegExp(`(?:(격주)|매주|(\\d{1,2})\\s*주\\s*마다)\\s*(${DAY_LIST})(?:요일)?(?:\\s*마다)?(?![가-힣])`),
+    // A particle may follow the days: "매주 월수에 운동".
+    re: new RegExp(`(?:(격주)|매주|(\\d{1,2})\\s*주\\s*마다)\\s*(${DAY_LIST})(?:요일)?(?:\\s*마다)?(?:에는|에|엔)?(?![가-힣])`),
     read: m => ({ repeat: "weekly", interval: m[1] ? 2 : m[2] ? +m[2] : undefined, days: daysOf(m[3]) }),
   },
   // Not "3일마다" (every 3 days).

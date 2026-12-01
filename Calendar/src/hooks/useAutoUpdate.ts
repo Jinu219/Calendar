@@ -18,6 +18,7 @@ export type UpdateStatus =
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Don't compete with startup work (hydration, holiday loading).
 const STARTUP_DELAY_MS = 15_000;
+const HOUR_MS = 60 * 60 * 1000;
 
 interface UseAutoUpdateOptions {
   /** Check quietly once a day in the background. */
@@ -57,18 +58,27 @@ export function useAutoUpdate({ autoCheck, onAvailable }: UseAutoUpdateOptions) 
     }
   }, []);
 
+  // The widget starts with Windows and runs for weeks, so "once a day" can't
+  // mean "once per launch": look every hour, check when a day has passed.
   useEffect(() => {
     if (!autoCheck) return;
 
-    const lastCheck = Number(localStorage.getItem(LAST_UPDATE_CHECK_KEY) ?? 0);
-    if (Date.now() - lastCheck < DAY_MS) return;
-
-    const timer = window.setTimeout(async () => {
+    const checkIfDue = async () => {
+      const lastCheck = Number(localStorage.getItem(LAST_UPDATE_CHECK_KEY) ?? 0);
+      if (Date.now() - lastCheck < DAY_MS) return;
+      // Counted as a check even if it fails (offline, no update file), so a
+      // failing check isn't retried every hour.
+      localStorage.setItem(LAST_UPDATE_CHECK_KEY, String(Date.now()));
       const version = await checkForUpdate(true);
       if (version) onAvailableRef.current(version);
-    }, STARTUP_DELAY_MS);
+    };
 
-    return () => window.clearTimeout(timer);
+    const startup = window.setTimeout(checkIfDue, STARTUP_DELAY_MS);
+    const hourly = window.setInterval(checkIfDue, HOUR_MS);
+    return () => {
+      window.clearTimeout(startup);
+      window.clearInterval(hourly);
+    };
   }, [autoCheck, checkForUpdate]);
 
   const installUpdate = useCallback(async () => {

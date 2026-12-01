@@ -21,6 +21,10 @@ const dateList = (value: unknown): string[] | undefined => {
 };
 
 /** Normalize stored (possibly older or hand-edited) todo data. */
+/** "HH:MM" (24h), or undefined — a hand-edited or old file can hold anything here. */
+const timeOrUndefined = (value: unknown): string | undefined =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : undefined;
+
 export const normalizeTodos = (stored: unknown): Todo[] => {
   if (!Array.isArray(stored)) return [];
 
@@ -43,9 +47,9 @@ export const normalizeTodos = (stored: unknown): Todo[] => {
         sortOrder: typeof todo.sortOrder === "number" ? todo.sortOrder : index,
         startDate: isDateString(todo.startDate) ? todo.startDate : undefined,
         endDate: isDateString(todo.endDate) ? todo.endDate : undefined,
-        startTime: todo.startTime,
-        endTime: todo.endTime,
-        todoTime: todo.todoTime,
+        startTime: timeOrUndefined(todo.startTime),
+        endTime: timeOrUndefined(todo.endTime),
+        todoTime: timeOrUndefined(todo.todoTime),
         repeatEndDate: isDateString(todo.repeatEndDate) ? todo.repeatEndDate : undefined,
         exceptions: dateList(todo.exceptions),
         doneDates: repeat === "none" ? undefined : dateList(todo.doneDates),

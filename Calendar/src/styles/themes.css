@@ -1,0 +1,69 @@
+/* Night and high-contrast themes (keep last: they override everything above) */
+
+/* ════════════════════════════════════════════
+   Night theme (data-theme-mode="dark")
+   ════════════════════════════════════════════ */
+:root[data-theme-mode="dark"] {
+  color-scheme: dark;
+  --drawer-bg: rgba(24, 22, 40, 0.96);
+  --glass-shadow: 0 8px 36px rgba(0, 0, 0, 0.45);
+}
+[data-theme-mode="dark"] .todo-item,
+[data-theme-mode="dark"] .todo-input,
+[data-theme-mode="dark"] .time-input,
+[data-theme-mode="dark"] .repeat-select,
+[data-theme-mode="dark"] .seg-btn,
+[data-theme-mode="dark"] .weekday-btn,
+[data-theme-mode="dark"] .stats-card,
+[data-theme-mode="dark"] .feed-row { background: rgba(255, 255, 255, 0.07); }
+[data-theme-mode="dark"] .todo-item:hover { background: rgba(255, 255, 255, 0.13); }
+[data-theme-mode="dark"] .todo-item.selected { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+[data-theme-mode="dark"] .today-label { background: color-mix(in srgb, var(--mid) 35%, transparent); }
+[data-theme-mode="dark"] .todo-panel-memo-toggle { color: var(--text-primary); background: rgba(255, 255, 255, 0.1); }
+[data-theme-mode="dark"] kbd { background: rgba(255, 255, 255, 0.12); }
+[data-theme-mode="dark"] .search-result.active { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+[data-theme-mode="dark"] .fc .fc-daygrid-day.sunday-cell .fc-daygrid-day-number,
+[data-theme-mode="dark"] .fc .fc-daygrid-day.holiday-cell .fc-daygrid-day-number,
+[data-theme-mode="dark"] .holiday-name,
+[data-theme-mode="dark"] .fc .fc-col-header-cell.fc-day-sun { color: #fb7185 !important; }
+[data-theme-mode="dark"] .fc .fc-daygrid-day.saturday-cell .fc-daygrid-day-number,
+[data-theme-mode="dark"] .fc .fc-col-header-cell.fc-day-sat { color: #7dd3fc !important; }
+[data-theme-mode="dark"] .fc .fc-daygrid-day.sunday-cell,
+[data-theme-mode="dark"] .fc .fc-daygrid-day.holiday-cell { background: rgba(244, 63, 94, 0.12) !important; }
+[data-theme-mode="dark"] .fc .fc-daygrid-day.saturday-cell { background: rgba(56, 189, 248, 0.08) !important; }
+[data-theme-mode="dark"] .todo-chip { background: rgba(255, 255, 255, 0.1); }
+[data-theme-mode="dark"] .form-error,
+[data-theme-mode="dark"] .feed-status.error { color: #fca5a5; }
+
+/* ════════════════════════════════════════════
+   High contrast theme (data-contrast="high")
+   ════════════════════════════════════════════ */
+:root[data-contrast="high"] {
+  --drawer-bg: #ffffff;
+  --glass-blur: 0px;
+  --glass-shadow: 0 0 0 1px #0f172a;
+}
+[data-contrast="high"] .glass-panel,
+[data-contrast="high"] .titlebar { border-width: 2px; }
+[data-contrast="high"] .fc td,
+[data-contrast="high"] .fc th { border-color: rgba(15, 23, 42, 0.45) !important; }
+[data-contrast="high"] .todo-item,
+[data-contrast="high"] .seg-btn,
+[data-contrast="high"] .todo-input,
+[data-contrast="high"] .time-input,
+[data-contrast="high"] .repeat-select,
+[data-contrast="high"] .set-input,
+[data-contrast="high"] .set-select { background-color: #ffffff; border: 1.5px solid #334155; }
+[data-contrast="high"] .settings-drawer { --set-card: #ffffff; --set-field: #ffffff; --set-line: #334155; }
+[data-contrast="high"] .fc .fc-event { border: 1.5px solid #0f172a !important; font-weight: 700 !important; }
+[data-contrast="high"] .edit-btn,
+[data-contrast="high"] .delete-btn { opacity: 1; }
+[data-contrast="high"] .todo-item.done { opacity: .8; }
+[data-contrast="high"] :where(button, a, input, select, textarea, summary, [role="separator"], [tabindex]:not([tabindex="-1"])):focus-visible,
+[data-contrast="high"] .fc .fc-event:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+/* Long forms (repeat options, checklists) scroll inside the dialog instead of
+   running off the top and bottom of the widget. */
+.modal-box { max-height: calc(100vh - 24px); overflow-y: auto; }
+
+[data-theme-mode="dark"] .settings-drawer { --set-card: rgba(255, 255, 255, 0.05); --set-field: rgba(255, 255, 255, 0.09); }

@@ -275,6 +275,18 @@ export const shiftTodoToTiming = (
   };
 };
 
+/**
+ * Whether shifting the whole series lands the dragged occurrence on the drop
+ * day. It doesn't for every rule: 평일 dragged to a Saturday, "첫째 화요일",
+ * a month-end date clamped to the 30th, or a biweekly pair pushed across a
+ * week boundary would come out somewhere else — those move "this date only".
+ */
+export const canShiftSeries = (todo: Todo, occurrenceDate: string, timing: EventTiming): boolean => {
+  if (todo.repeat === "none") return true;
+  const moved: Todo = { ...todo, ...shiftTodoToTiming(todo, occurrenceDate, timing) };
+  return doesOccurrenceStartOn(moved, timing.startDate);
+};
+
 /** The timing fields of a todo set to exactly `timing` (used for detached occurrences). */
 export const timingToFields = (timing: EventTiming): Partial<Todo> => ({
   date: timing.startDate,
@@ -283,6 +295,8 @@ export const timingToFields = (timing: EventTiming): Partial<Todo> => ({
   allDay: timing.allDay,
   startTime: timing.allDay ? undefined : timing.startTime,
   endTime: timing.allDay ? undefined : timing.endTime,
+  // A due time ("6시까지") would win over the new slot in labels and reminders.
+  ...(timing.allDay ? {} : { todoTime: undefined }),
 });
 
 const compareAgendaItems = (a: AgendaItem, b: AgendaItem): number => {

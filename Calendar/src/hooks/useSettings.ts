@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { CalendarFeed, Settings } from "../types";
 import { loadJson, persistItem } from "../utils";
 import {
@@ -16,6 +17,9 @@ import {
   TODAY_STYLES,
   WEB_FONTS,
 } from "../constants";
+
+/** Emitted by the Rust side when the tray menu toggles autostart. */
+const AUTOSTART_CHANGED_EVENT = "autostart-changed";
 
 type LegacySettings = Partial<Settings> & {
   alwaysOnTop?: boolean;
@@ -110,6 +114,49 @@ const normalizeFeeds = (value: unknown): CalendarFeed[] => {
 const loadSettings = (): Settings =>
   normalizeSettings(loadJson<unknown>(SETTINGS_KEY, {}));
 
+/** The chosen font (loading a web font once) on this page. */
+const applyFontFamily = (fontFamily: string) => {
+  document.documentElement.style.setProperty("--font", `'${fontFamily}', sans-serif`);
+
+  if (WEB_FONTS.includes(fontFamily)) {
+    const id = `gf-${fontFamily.replace(/\s/g, "")}`;
+
+    if (!document.getElementById(id)) {
+      const l = document.createElement("link");
+      l.id = id;
+      l.rel = "stylesheet";
+      l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontFamily)}:wght@300;400;500;700&display=swap`;
+      document.head.appendChild(l);
+    }
+  }
+};
+
+const applyFontSize = (fontSize: number) => {
+  document.documentElement.style.setProperty("--font-size", `${fontSize}px`);
+};
+
+/**
+ * Memo windows use the calendar's font and text size. They only read the
+ * settings and follow changes made in the calendar window; saving stays with
+ * the calendar so no window writes back an older copy.
+ */
+export function useFollowTextSettings() {
+  useEffect(() => {
+    const apply = () => {
+      const settings = loadSettings();
+      applyFontFamily(settings.fontFamily);
+      applyFontSize(settings.fontSize);
+    };
+
+    apply();
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === SETTINGS_KEY || event.key === null) apply();
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+}
+
 export function useSettings() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
 
@@ -126,6 +173,21 @@ export function useSettings() {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  // The tray menu can flip autostart too (lib.rs emits this); follow it so the
+  // switch never shows the opposite of the OS setting.
+  useEffect(() => {
+    const unlistenPromise = listen<boolean>(AUTOSTART_CHANGED_EVENT, ({ payload }) => {
+      setSettings(prev => (prev.autostart === payload ? prev : { ...prev, autostart: payload }));
+    }).catch(error => {
+      console.error("Failed to follow autostart changes:", error);
+      return undefined;
+    });
+
+    return () => {
+      unlistenPromise.then(unlisten => unlisten?.()).catch(console.error);
     };
   }, []);
 
@@ -160,23 +222,11 @@ export function useSettings() {
   }, [settings.colorTheme, settings.opacity]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--font", `'${settings.fontFamily}', sans-serif`);
-
-    if (WEB_FONTS.includes(settings.fontFamily)) {
-      const id = `gf-${settings.fontFamily.replace(/\s/g, "")}`;
-
-      if (!document.getElementById(id)) {
-        const l = document.createElement("link");
-        l.id = id;
-        l.rel = "stylesheet";
-        l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(settings.fontFamily)}:wght@300;400;500;700&display=swap`;
-        document.head.appendChild(l);
-      }
-    }
+    applyFontFamily(settings.fontFamily);
   }, [settings.fontFamily]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--font-size", `${settings.fontSize}px`);
+    applyFontSize(settings.fontSize);
   }, [settings.fontSize]);
 
   useEffect(() => {
@@ -211,8 +261,9 @@ export function useSettings() {
     }
   }, [settings.autostart, setSetting]);
 
+  // Autostart mirrors the OS setting, which a reset doesn't change, so it is kept.
   const resetSettings = useCallback(() => {
-    setSettings(DEFAULT_SETTINGS);
+    setSettings(prev => ({ ...DEFAULT_SETTINGS, autostart: prev.autostart }));
   }, []);
 
   return {

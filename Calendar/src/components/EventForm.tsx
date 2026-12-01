@@ -22,6 +22,39 @@ import { SegmentedControl } from "./SegmentedControl";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const ORDINALS = ["첫째", "둘째", "셋째", "넷째", "마지막"];
 
+/**
+ * 1–99 that can be emptied while typing: clamping on every keystroke turned
+ * Backspace-then-3 into "13". The draft is checked on blur.
+ */
+const IntervalInput: React.FC<{ value: number; onChange: (value: number) => void }> = ({ value, onChange }) => {
+  const [draft, setDraft] = useState(String(value));
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    // Changed from outside (another repeat type, a reset): show it.
+    setLastValue(value);
+    setDraft(String(value));
+  }
+
+  return (
+    <input
+      type="number"
+      className="time-input repeat-interval"
+      min={1}
+      max={99}
+      value={draft}
+      onChange={e => {
+        setDraft(e.target.value);
+        const n = Number(e.target.value);
+        if (Number.isInteger(n) && n >= 1 && n <= 99) {
+          setLastValue(n);
+          onChange(n);
+        }
+      }}
+      onBlur={() => setDraft(String(value))}
+    />
+  );
+};
+
 /** Why the form can't be saved yet, or null when it can. */
 export const validateEventForm = (data: EventFormData): string | null => {
   if (!data.title.trim()) return "제목을 입력해 주세요.";
@@ -265,13 +298,9 @@ export const EventForm: React.FC<EventFormProps> = ({
           {intervalUnit && (
             <label className="repeat-row">
               <span className="repeat-label">간격</span>
-              <input
-                type="number"
-                className="time-input repeat-interval"
-                min={1}
-                max={99}
+              <IntervalInput
                 value={value.repeatInterval}
-                onChange={e => onChange({ repeatInterval: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })}
+                onChange={repeatInterval => onChange({ repeatInterval })}
               />
               <span className="repeat-unit">{intervalUnit}마다</span>
             </label>

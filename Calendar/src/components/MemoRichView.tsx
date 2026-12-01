@@ -6,25 +6,49 @@ interface MemoRichViewProps {
   /** Start editing with the caret at the end of this line. */
   onEditLine: (lineIndex: number) => void;
   onToggleCheck: (lineIndex: number) => void;
+  /** Open a link's address in the browser. */
+  onOpenLink: (href: string) => void;
 }
 
 const BULLETS = ["•", "◦", "▪"];
 
-const renderSpans = (text: string): React.ReactNode =>
+const renderSpans = (text: string, onOpenLink: (href: string) => void): React.ReactNode =>
   parseInline(text).map((span: InlineSpan, i) => {
     const className = [
       span.bold ? "memo-b" : "",
       span.italic ? "memo-i" : "",
       span.strike ? "memo-s" : "",
     ].filter(Boolean).join(" ");
+
+    if (span.href) {
+      const href = span.href;
+      return (
+        <a
+          key={i}
+          href={href}
+          className={`memo-link ${className}`}
+          title={`${href} — 브라우저에서 열기`}
+          onClick={event => {
+            // The WebView must not follow it, and the click isn't "edit this line".
+            event.preventDefault();
+            event.stopPropagation();
+            onOpenLink(href);
+          }}
+        >
+          {span.text}
+        </a>
+      );
+    }
+
     return className ? <span key={i} className={className}>{span.text}</span> : <React.Fragment key={i}>{span.text}</React.Fragment>;
   });
 
 /**
- * The memo as you read it: headings, lists, checkboxes and inline styles.
- * Clicking a line opens the editor there; checkboxes toggle in place.
+ * The memo as you read it: headings, lists, checkboxes, inline styles and
+ * links. Clicking a line opens the editor there; checkboxes toggle and links
+ * open in the browser without leaving the formatted view.
  */
-export const MemoRichView: React.FC<MemoRichViewProps> = ({ content, onEditLine, onToggleCheck }) => {
+export const MemoRichView: React.FC<MemoRichViewProps> = ({ content, onEditLine, onToggleCheck, onOpenLink }) => {
   const lines = content.split("\n");
 
   const editFromEvent = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -67,7 +91,7 @@ export const MemoRichView: React.FC<MemoRichViewProps> = ({ content, onEditLine,
                 role="heading"
                 aria-level={line.kind === "h1" ? 1 : line.kind === "h2" ? 2 : 3}
               >
-                {renderSpans(line.text)}
+                {renderSpans(line.text, onOpenLink)}
               </div>
             );
           case "bullet":
@@ -77,7 +101,7 @@ export const MemoRichView: React.FC<MemoRichViewProps> = ({ content, onEditLine,
                 <span className="memo-list-mark" aria-hidden="true">
                   {line.kind === "number" ? line.number : BULLETS[Math.min(line.level, BULLETS.length - 1)]}
                 </span>
-                <span className="memo-list-text">{renderSpans(line.text)}</span>
+                <span className="memo-list-text">{renderSpans(line.text, onOpenLink)}</span>
               </div>
             );
           case "check":
@@ -96,14 +120,14 @@ export const MemoRichView: React.FC<MemoRichViewProps> = ({ content, onEditLine,
                   onClick={event => event.stopPropagation()}
                   onChange={() => onToggleCheck(index)}
                 />
-                <span className="memo-list-text">{renderSpans(line.text)}</span>
+                <span className="memo-list-text">{renderSpans(line.text, onOpenLink)}</span>
               </div>
             );
           default:
             return (
               <div key={index} data-line={index} className="memo-line memo-text">
                 {line.indent}
-                {renderSpans(line.text)}
+                {renderSpans(line.text, onOpenLink)}
               </div>
             );
         }

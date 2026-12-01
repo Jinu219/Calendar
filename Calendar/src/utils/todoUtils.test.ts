@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Todo } from "../types";
 import {
+  canShiftSeries,
   describeRepeat,
   doesOccurrenceStartOn,
   endSeriesBefore,
@@ -137,6 +138,21 @@ describe("moving a series", () => {
     const monSat = todo({ repeat: "weekly", repeatDays: [1, 6] });
     const shifted = shiftTodoToTiming(monSat, "2026-11-02", { startDate: "2026-11-03", endDate: "2026-11-03", allDay: true });
     expect(shifted.repeatDays).toEqual([2, 0]);
+  });
+
+  it("only moves the whole series when its rule can follow the drag", () => {
+    const day = (d: string) => ({ startDate: d, endDate: d, allDay: true });
+    // Daily and weekly rules follow any day shift.
+    expect(canShiftSeries(todo({ repeat: "daily" }), "2026-11-05", day("2026-11-07"))).toBe(true);
+    expect(canShiftSeries(todo({ repeat: "weekly", repeatDays: [1, 3] }), "2026-11-04", day("2026-11-05"))).toBe(true);
+    // 평일 dragged onto a Saturday.
+    expect(canShiftSeries(todo({ repeat: "weekdays" }), "2026-11-06", day("2026-11-07"))).toBe(false);
+    // "Every 31st" shows on Nov 30 (clamped); shifting the start by -3 days lands on the 28th, not the 27th.
+    expect(canShiftSeries(todo({ repeat: "monthly", date: "2026-10-31", startDate: "2026-10-31" }), "2026-11-30", day("2026-11-27"))).toBe(false);
+    // "Fourth Tuesday" moved a week later: the new start (12/1) makes it a first Tuesday, so 12/29 isn't one.
+    expect(canShiftSeries(todo({ repeat: "monthly", monthlyMode: "weekday", date: "2026-11-24", startDate: "2026-11-24" }), "2026-12-22", day("2026-12-29"))).toBe(false);
+    // ...but moved a day it simply becomes "fourth Wednesday", which does land.
+    expect(canShiftSeries(todo({ repeat: "monthly", monthlyMode: "weekday", date: "2026-11-24", startDate: "2026-11-24" }), "2026-12-22", day("2026-12-23"))).toBe(true);
   });
 });
 

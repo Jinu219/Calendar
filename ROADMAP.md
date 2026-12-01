@@ -69,6 +69,27 @@
 | 편집 중 서식 버튼(H·B·I·S·•·☑·완료), Ctrl+B / Ctrl+I / Ctrl+Shift+S / Ctrl+1~3, Tab·Shift+Tab 들여쓰기, Esc 편집 끝 | `MemoBoard.tsx` |
 | 목록에서 Enter → 다음 항목 자동, 빈 항목에서 Enter → 한 단계 밖으로·목록 끝, Ctrl+Z 유지 | `continueList`, `execCommand("insertText")` |
 | 할 일 패널의 메모 미리보기에서 서식 표시 빼기 | `memoPreviewText` |
+| 메모 삭제 실행 취소(분리 메모창은 토스트가 끝나면 닫힘) | `MemoBoard.tsx`, `useMemos` `restoreMemo` |
+| 메모창이 글꼴·글자 크기 설정을 따름(읽기만, 달력 창 변경 즉시 반영) | `useSettings.ts` `useFollowTextSettings` |
+| 검색(Ctrl+F)에 메모 내용 포함, 고르면 그 메모 열기 | `SearchModal.tsx`, `findMemoLine` |
+
+### 다듬기와 오류 점검 (2026-11-24)
+
+| 항목 | 구현 위치 |
+|---|---|
+| 같은 메모가 분리 창 여러 개로 복사되던 문제 → 메모당 창 하나, 메모창엔 ↗ 표시와 "창 보기 / 여기로 합치기" | `detachedMemos.ts`, `MemoBoard.tsx` |
+| 메모창 다듬기: 색은 버튼 하나 → 팝업, 도구줄 한 줄, 끌기 손잡이가 탭·내용을 가리지 않게, 테두리 얇게 | `MemoColorPicker.tsx`, `styles/memo.css` |
+| App.css(2,100줄)를 영역별 10개 파일로 나눔(규칙 483개 그대로, 덮어쓰기 순서 확인) | `src/styles/*.css` |
+| 문장 해석: 12월의 "5일"·"다음 달", 31일 없는 달, 2월 29일, "매주 월수에" | `scheduleParser.ts` |
+| 반복 일정 "전체" 이동이 엉뚱한 날로 가던 규칙(평일·n번째 요일·31일·격주) → 이 날짜만 | `canShiftSeries` |
+| 실행 취소 토스트가 다른 변경을 되돌리던 문제, 여러 개 완료 표시를 한 번에 되돌리기 | `CalendarPage.tsx`, `toggleDoneMany` |
+| 빠른 추가 실패 시 문장 유지, ✨ 중복 추가 막기 | `TodoPanel.tsx` |
+| 보기 전환·타임라인에서 돌아올 때 선택한 날짜로 | `CalendarView.tsx` |
+| 대화상자 Tab이 뒤 화면으로 새던 문제, 🏷 팝업 클릭이 창 끌기가 되던 문제, 반복 간격 입력 | `ModalShell.tsx`, `TitleBar.tsx`, `EventForm.tsx` |
+| 옛 마감 시각(todoTime)이 새 시간보다 우선하던 문제, 잘못된 시각 값 거르기 | `timingToFields`, `EditTodoModal.tsx`, `normalizeTodos.ts` |
+| 자정 넘긴 절전 뒤 놓친 알림, 업데이트 확인을 실행 중에도 하루 한 번, Notion 자동 내보내기 재시도, BOM 붙은 백업 가져오기 | `useReminders`, `useAutoUpdate`, `CalendarPage`, `useBackup` |
+| 배율 다른 모니터에서 창 크기, 최소화된 창 되살리기, 트레이↔설정 시작 프로그램 일치, inbox 중복 추가, ICS 무한 로딩 | `lib.rs`, `useWindowPosition`, `useSettings`, `inbox.rs`, `storage.rs` |
+| 메모 링크: 주소·`[글자](주소)`를 링크로, 누르면 기본 브라우저(http/https만) | `memoFormat.ts` `parseInline`, `MemoRichView.tsx`, `links.rs` |
 
 ### Notion 내보내기 (2026-11)
 

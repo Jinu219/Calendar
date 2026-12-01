@@ -1,0 +1,103 @@
+/* Timeline (Gantt) view */
+
+/* ════════════════════════════════════════════
+   Timeline view (horizontal Gantt-style)
+   ════════════════════════════════════════════ */
+.timeline-view {
+  flex: 1; min-width: 0; border-radius: var(--radius-md);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+
+.timeline-scroll { flex: 1; overflow: auto; }
+
+.timeline-header {
+  display: grid; position: sticky; top: 0; z-index: 2;
+  background: var(--glass-bg); backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.timeline-day-header {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 2px; border: none; border-left: 1px solid color-mix(in srgb, var(--glass-border) 60%, transparent);
+  background: transparent; cursor: pointer; font-family: var(--font);
+  transition: background .15s;
+}
+.timeline-day-header:hover { background: rgba(255,255,255,.22); }
+.timeline-day-header.selected { background: color-mix(in srgb, var(--mid) 30%, transparent); }
+.timeline-day-header.sunday .timeline-weekday,
+.timeline-day-header.sunday .timeline-day-number { color: #ef4444; }
+.timeline-day-header.saturday .timeline-weekday,
+.timeline-day-header.saturday .timeline-day-number { color: #3b82f6; }
+
+.timeline-weekday { font-size: var(--fs-2xs); color: var(--text-secondary); }
+.timeline-day-number { font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); }
+.timeline-day-number.today-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--mid), var(--accent)); color: #fff;
+}
+
+.timeline-bar {
+  align-self: center; height: 20px; min-width: 18px; border: none; border-radius: 10px;
+  padding: 0 8px; margin: 0 1px; cursor: pointer;
+  display: flex; align-items: center; justify-content: flex-start;
+  font-family: var(--font); font-size: var(--fs-xs); font-weight: 600; color: #1a1a2e;
+  box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  transition: transform .1s, opacity .1s;
+  position: relative; z-index: 1;
+}
+.timeline-bar:hover { transform: translateY(-1px); opacity: .88; z-index: 2; }
+.timeline-bar.done { opacity: .5; }
+.timeline-bar.done .timeline-bar-title { text-decoration: line-through; }
+
+/* A bar too narrow for its own title (e.g. a 1-day item) lets the label spill
+   past its right edge; lane packing in TimelineView keeps that space free. */
+.timeline-bar-title {
+  white-space: nowrap; overflow: visible;
+  /* Keeps the title in view when a long bar starts left of the scroll position. */
+  position: sticky; left: 8px;
+}
+
+.timeline-empty {
+  text-align: center; color: var(--text-secondary); font-size: var(--fs-md); padding: 30px 0;
+}
+
+/* ════════════════════════════════════════════
+   Timeline: lanes, month labels, today column
+   ════════════════════════════════════════════ */
+.timeline-month {
+  height: 1.2em;
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  color: var(--accent);
+}
+.timeline-day-header.month-start { border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+
+.timeline-grid {
+  display: grid;
+  position: relative;
+  padding: 6px 0;
+}
+
+.timeline-col { z-index: 0; border-left: 1px solid color-mix(in srgb, var(--glass-border) 45%, transparent); }
+.timeline-col.weekend { background: rgba(255,255,255,.06); }
+.timeline-col.selected { background: color-mix(in srgb, var(--mid) 16%, transparent); }
+.timeline-col.today {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.timeline-bar-time { margin-right: 5px; opacity: .75; font-weight: 700; }
+
+/* ════════════════════════════════════════════
+   Timeline: day / week / month
+   ════════════════════════════════════════════ */
+.timeline-toolbar { display: flex; justify-content: flex-end; padding: 6px 8px 4px; }
+.timeline-hour-header {
+  padding: 8px 4px; white-space: nowrap;
+  font-size: var(--fs-2xs); color: var(--text-secondary);
+  border-left: 1px solid color-mix(in srgb, var(--glass-border) 60%, transparent);
+}
+.timeline-hour-header.now { color: var(--accent); font-weight: 700; }
+.timeline-col.half { border-left: 1px dashed color-mix(in srgb, var(--glass-border) 25%, transparent); }
+.span-week .timeline-day-header { padding-block: 8px; }

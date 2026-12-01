@@ -1,0 +1,275 @@
+/* Title bar and what is on screen */
+
+/* ════════════════════════════════════════════
+   Title Bar
+   - Supports the new TitleBar.tsx class names:
+     .titlebar / .titlebar-left / .titlebar-center / .titlebar-right
+   - Keeps compatibility with old class names:
+     .title-bar / .tb-left / .tb-today / .tb-right
+   ════════════════════════════════════════════ */
+.titlebar {
+  height: 42px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  cursor: default;
+  /* Above the calendar panel, so the 🏷 popover isn't drawn underneath it. */
+  position: relative;
+  z-index: 20;
+
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+}
+
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-width: 96px;
+}
+
+.app-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: .4px;
+  white-space: nowrap;
+}
+
+.titlebar-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.titlebar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+
+.today-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--mid) 25%, white 15%);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  padding: 3px 12px;
+  letter-spacing: .3px;
+}
+
+/* View switch */
+.view-switch {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+  background: rgba(255,200,220,.15);
+  border-radius: 30px;
+  padding: 3px;
+}
+
+.view-switch button {
+  padding: 3px 12px;
+  min-width: 42px;
+  border: none;
+  border-radius: 24px;
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: all .18s;
+}
+
+.view-switch button.active {
+  background: linear-gradient(135deg, var(--mid), var(--accent));
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.view-switch button:hover:not(.active) {
+  background: rgba(255,200,220,.22);
+  color: var(--text-primary);
+}
+
+/* Navigation */
+
+.titlebar .nav-btn,
+.nav-btn {
+  padding: 3px 10px;
+  border: none;
+  border-radius: 24px;
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: all .18s;
+}
+
+.titlebar .nav-btn:hover,
+.nav-btn:hover {
+  background: rgba(255,200,220,.22);
+  color: var(--text-primary);
+}
+
+.today-btn {
+  padding: 3px 12px;
+  border: none;
+  border-radius: 24px;
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  background: rgba(255,255,255,.18);
+  cursor: pointer;
+  transition: all .18s;
+}
+
+.today-btn:hover {
+  background: color-mix(in srgb, var(--mid) 24%, white 12%);
+}
+
+/* Window / titlebar icon buttons */
+.settings-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1;
+  cursor: pointer;
+  background: rgba(255,255,255,.15);
+  color: var(--text-primary);
+  transition: background .15s, transform .1s, color .15s;
+}
+
+.settings-btn:hover {
+  background: color-mix(in srgb, var(--accent) 20%, white 20%);
+}
+
+.settings-btn.active {
+  background: linear-gradient(135deg, var(--mid), var(--accent));
+  color: #fff;
+}
+
+.settings-btn:active {
+  transform: scale(.92);
+}
+
+/* Titlebar edit/resize mode button.
+   Scoped to .titlebar so it does not conflict with SettingsDrawer's .edit-mode-btn. */
+.titlebar .edit-mode-btn {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(255,255,255,.15);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: var(--font-size);
+  opacity: 0.82;
+  transition: all 0.18s ease;
+}
+
+.titlebar .edit-mode-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.35);
+  border-color: var(--glass-border);
+}
+
+.titlebar .edit-mode-btn.active,
+.titlebar .edit-mode-btn.on {
+  opacity: 1;
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+
+@media (max-width: 760px) {
+  .today-label {
+    max-width: 120px;
+    padding-inline: 9px;
+  }
+
+  .view-switch button {
+    min-width: 36px;
+    padding-inline: 9px;
+  }
+}
+
+/* ════════════════════════════════════════════
+   Title bar: what is on screen
+   ════════════════════════════════════════════ */
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255,200,220,.15);
+  border-radius: 30px;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+.view-title-wrap { position: relative; flex-shrink: 0; }
+
+.view-title {
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  padding: 3px 8px;
+  font-family: var(--font);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s;
+}
+.view-title:hover { background: rgba(255,255,255,.25); }
+
+/* Present for showPicker() but never seen or tabbed to. */
+.visually-hidden-input {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

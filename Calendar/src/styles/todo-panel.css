@@ -1,0 +1,425 @@
+/* Todo panel: list, item rows, quick add, memo links */
+
+/* ════════════════════════════════════════════
+   ToDo Panel
+   ════════════════════════════════════════════ */
+.todo-panel {
+  flex-shrink:0; display:flex; flex-direction:column; gap:9px;
+  padding:13px; overflow:hidden; min-width:200px;
+}
+
+.todo-header {
+  display:flex; align-items:center; gap:9px; padding-bottom:9px;
+  border-bottom:1px solid var(--glass-border); flex-shrink:0;
+}
+.todo-icon       { font-size:22px; filter:drop-shadow(0 1px 3px color-mix(in srgb,var(--accent) 40%,transparent)); }
+.todo-date-label { font-size: var(--font-size); font-weight:700; color:var(--text-primary); line-height:1.3; }
+.todo-subtext    { font-size: var(--fs-xs); color:var(--text-secondary); display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:2px; }
+
+.todo-input {
+  flex:1; padding:6px 10px; border:1px solid var(--glass-border);
+  border-radius:var(--radius-sm); background:rgba(255,255,255,.22);
+  font-family:var(--font); font-size: var(--fs-md); color:var(--text-primary);
+  outline:none; transition:border-color .2s, background .2s; user-select:text;
+  width:100%;
+}
+.todo-input::placeholder { color:var(--text-secondary); }
+.todo-input:focus { border-color:var(--mid); background:rgba(255,255,255,.38); }
+
+/* ── List ── */
+.todo-list {
+  flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:5px; padding-right:2px;
+  padding-top:2px; /* room for outline */
+}
+.todo-list::-webkit-scrollbar { width:3px; }
+.todo-list::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--mid) 45%,transparent); border-radius:3px; }
+
+.todo-empty { text-align:center; color:var(--text-secondary); font-size: var(--fs-md); padding:20px 0; }
+
+.todo-item {
+  display:flex; flex-direction:column; gap:4px;
+  padding:6px 7px; border-radius:var(--radius-sm);
+  background:rgba(255,255,255,.18);
+  transition:background .15s, opacity .2s, box-shadow .15s;
+  cursor:pointer;
+}
+.todo-item:hover  { background:rgba(255,255,255,.32); }
+.todo-item.done   { opacity:.58; }
+.todo-item.done .todo-title { text-decoration:line-through; color:var(--text-secondary); }
+.todo-item.drag-over {
+  border-top:2px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 10%,white 15%) !important;
+}
+
+.drag-handle {
+  color:var(--text-secondary); font-size: var(--font-size); flex-shrink:0;
+  margin-top:1px; cursor:grab; opacity:.4; line-height:1; user-select:none;
+}
+.todo-item:hover .drag-handle { opacity:.7; }
+
+.todo-content { flex:1; min-width:0; }
+.todo-title   { font-size: var(--fs-lg); color:var(--text-primary); word-break:break-all; line-height:1.4; display:block; }
+.todo-time    { font-size: var(--fs-xs); color:var(--text-secondary); margin-top:2px; display:block; }
+
+.todo-stats {
+  font-size: var(--fs-xs); color:var(--text-secondary); text-align:right;
+  padding-top:4px; border-top:1px solid var(--glass-border); flex-shrink:0;
+}
+
+/* ════════════════════════════════════════════
+   Color Dot  (FIXED — no clipping overflow)
+   ════════════════════════════════════════════ */
+.color-row-setting {
+  display:flex; gap:7px; align-items:center; flex-wrap:wrap;
+  padding:4px 2px;              /* room for outline to not clip */
+}
+
+.color-dot-setting {
+  width:20px; height:20px; border-radius:50%;
+  border:none;                  /* no border – use outline instead */
+  outline:2.5px solid transparent;
+  outline-offset:2px;           /* gap between dot and outline */
+  cursor:pointer;
+  transition:transform .15s, outline-color .15s;
+  flex-shrink:0;
+  position:relative; z-index:0;
+}
+.color-dot-setting:hover    { transform:scale(1.15); }
+.color-dot-setting.selected {
+  outline-color:var(--text-primary);
+  transform:scale(1.2);
+  z-index:1;
+}
+
+/* ════════════════════════════════════════════
+   Todo item buttons
+   ════════════════════════════════════════════ */
+
+.check-btn,
+.edit-btn,
+.delete-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.check-btn {
+  font-size: var(--fs-lg);
+  margin-top: 1px;
+  transition: transform .1s;
+}
+.check-btn:hover { transform: scale(1.2); }
+
+/* Faint until hovered or focused, but never invisible: they must stay discoverable. */
+.edit-btn {
+  font-size: var(--font-size);
+  padding: 2px 3px;
+  opacity: .3;
+  transition: opacity .15s, color .15s;
+}
+.todo-item:hover .edit-btn,
+.todo-item:focus-within .edit-btn { opacity: 1; }
+.edit-btn:hover { color: var(--accent); }
+
+.delete-btn {
+  font-size: calc(var(--font-size) * 1.15);
+  padding: 2px 3px;
+  opacity: .3;
+  transition: opacity .15s, color .15s;
+}
+.todo-item:hover .delete-btn,
+.todo-item:focus-within .delete-btn { opacity: 1; }
+.delete-btn:hover { color: #dc2626; }
+
+/* Form controls */
+.modal-date-preview {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  background: rgba(255,255,255,.16);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.repeat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repeat-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: .4px;
+  text-transform: uppercase;
+}
+
+.repeat-select {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255,255,255,.22);
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.repeat-select:focus {
+  border-color: var(--mid);
+}
+
+/* ─────────────────────────────────────────────
+   TodoPanel Action Buttons
+───────────────────────────────────────────── */
+
+.todo-panel {
+  position: relative;
+  overflow: visible;
+}
+
+.todo-panel-memo-toggle {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.32);
+  color: rgba(31, 28, 52, 0.78);
+  font-size: var(--fs-md);
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.todo-panel-memo-toggle:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.46);
+}
+
+.todo-panel-memo-toggle.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #6fd6ff, #7f5cff);
+  box-shadow: 0 10px 20px rgba(127, 92, 255, 0.22);
+}
+
+/* ════════════════════════════════════════════
+   Todo panel: quick add, chips, progress
+   ════════════════════════════════════════════ */
+.todo-header-text { min-width: 0; }
+
+.todo-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.3);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+}
+.todo-chip.holiday { color: #b91c1c; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.quick-add .todo-input { min-width: 0; }
+
+.quick-add .todo-panel-main-add-btn {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.quick-add .todo-panel-memo-toggle {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+/* ✨ Gemini button and the "what Enter would add" line */
+.quick-add .ai-quick-btn {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, white 30%);
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform .12s, background .15s;
+}
+.quick-add .ai-quick-btn:hover:not(:disabled) { transform: translateY(-1px); background: color-mix(in srgb, var(--accent) 22%, white 25%); }
+.quick-add .ai-quick-btn:disabled { opacity: .5; cursor: default; }
+
+.quick-preview {
+  margin: -2px 2px 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: var(--fs-xs);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+[data-theme-mode="dark"] .quick-add .ai-quick-btn { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+.todo-empty p + p { margin-top: 6px; }
+.todo-empty-hint { font-size: var(--fs-xs); line-height: 1.5; }
+
+.todo-list { list-style: none; }
+
+.todo-item.selected {
+  background: color-mix(in srgb, var(--accent) 14%, white 22%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.todo-item.dragging { opacity: .45; }
+.drag-handle { cursor: grab; }
+
+.check-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid color-mix(in srgb, var(--text-primary) 35%, transparent);
+  background: rgba(255,255,255,.4);
+  color: #fff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.check-btn[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.todo-color-bar {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.todo-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.todo-progress {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.35);
+  overflow: hidden;
+}
+.todo-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mid), var(--accent));
+  transition: width .25s ease;
+}
+
+/* ════════════════════════════════════════════
+   Todo items: main row, checklist, feed items, memo links
+   ════════════════════════════════════════════ */
+.todo-item-main { display: flex; align-items: flex-start; gap: 5px; }
+
+.subtask-toggle { opacity: .7; }
+
+.subtask-list {
+  list-style: none;
+  margin: 0 0 0 46px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: default;
+}
+.subtask-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.subtask-row input { accent-color: var(--accent); }
+.subtask-row.done label { text-decoration: line-through; color: var(--text-secondary); }
+
+.todo-item.external { cursor: default; background: rgba(255,255,255,.1); border: 1px dashed var(--glass-border); }
+.todo-item.external .todo-title { font-weight: 500; }
+
+.todo-item.memo-link { padding: 0; background: color-mix(in srgb, var(--memo-color) 70%, transparent); }
+.memo-link-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  color: #2d2a38;
+  text-align: left;
+  cursor: pointer;
+}
+.memo-link-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.stats-link {
+  border: none;
+  background: transparent;
+  font-size: var(--fs-md);
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+/* Overdue todos (carry over to today) */
+.overdue-box {
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(245,158,11,.12);
+  border: 1px solid rgba(245,158,11,.35);
+  padding: 6px 8px;
+}
+.overdue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.overdue-list { list-style: none; margin-top: 4px; display: flex; flex-direction: column; gap: 3px; }
+.overdue-row { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-primary); }
+.overdue-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overdue-date { color: var(--text-secondary); font-size: var(--fs-xs); }
+.overdue-move,
+.overdue-move-all {
+  border: 1px solid rgba(245,158,11,.5);
+  border-radius: 999px;
+  background: rgba(255,255,255,.4);
+  padding: 1px 8px;
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.overdue-move:hover,
+.overdue-move-all:hover { background: rgba(245,158,11,.25); }

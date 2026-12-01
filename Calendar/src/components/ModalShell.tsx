@@ -60,11 +60,15 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    // Focus on the box itself (a click on blank space) or on something that
+    // isn't a control would otherwise let Tab walk out of the dialog.
+    const outsideControls = !active || !focusable.includes(active);
 
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (active === first || outsideControls)) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
+    } else if (!e.shiftKey && (active === last || outsideControls)) {
       e.preventDefault();
       first.focus();
     }

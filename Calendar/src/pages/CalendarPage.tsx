@@ -53,7 +53,10 @@ import {
 
 import { COLOR_NAMES, FLASH_MESSAGE_KEY, MEMO_FOCUS_KEY, TODO_COLORS } from "../constants";
 import {
+  canShiftSeries,
+  clearDetachedMemos,
   expandTodos,
+  focusDetachedMemo,
   formatClock,
   formatTimelineTitle,
   getTimelineRange,
@@ -140,6 +143,7 @@ export const CalendarPage: React.FC = () => {
     addTodos,
     updateTodo,
     toggleDone,
+    toggleDoneMany,
     deleteTodo,
     removeOccurrences,
     deleteFollowing,
@@ -170,6 +174,8 @@ export const CalendarPage: React.FC = () => {
   const gemini = useGemini(settings);
   const notionExportRef = useRef(notion.exportTodos);
   notionExportRef.current = notion.exportTodos;
+  // Bumped to re-arm the automatic export when it found one still running.
+  const [notionRetry, setNotionRetry] = useState(0);
 
   const timelineSpan = settings.timelineSpan;
   const timelineRange = useMemo(() => getTimelineRange(timelineAnchor, timelineSpan), [timelineAnchor, timelineSpan]);
@@ -262,6 +268,11 @@ export const CalendarPage: React.FC = () => {
     showToast(message);
   }, [showToast]);
 
+  // Detached memo windows don't survive a restart; forget any left on the map.
+  useEffect(() => {
+    clearDetachedMemos();
+  }, []);
+
   useEffect(() => {
     invoke<string | null>("get_global_shortcut")
       .then(shortcut => setGlobalShortcut(shortcut ?? null))
@@ -324,11 +335,29 @@ export const CalendarPage: React.FC = () => {
   // Handlers: undo / toast
   // ───────────────────────────────────────────────────────
 
+  // A toast's 실행 취소 / 다시 실행 acts on the history, so it must only be
+  // offered for the change it names: counting changes since the toast
+  // appeared (the first is that change), any later one takes the toast away.
+  const historyToastChangesRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (historyToastChangesRef.current === null) return;
+    historyToastChangesRef.current += 1;
+    if (historyToastChangesRef.current > 1) {
+      historyToastChangesRef.current = null;
+      dismissToast();
+    }
+  }, [todos, dismissToast]);
+
+  const showHistoryToast = useCallback((message: string, label: string, onAction: () => void) => {
+    historyToastChangesRef.current = 0;
+    showToast(message, { label, onAction });
+  }, [showToast]);
+
   const handleUndo = useCallback(() => {
     if (!canUndo) return;
     undo();
-    showToast("실행 취소했어요", { label: "다시 실행", onAction: redo });
-  }, [canUndo, undo, redo, showToast]);
+    showHistoryToast("실행 취소했어요", "다시 실행", redo);
+  }, [canUndo, undo, redo, showHistoryToast]);
 
   const handleRedo = useCallback(() => {
     if (!canRedo) return;
@@ -338,8 +367,8 @@ export const CalendarPage: React.FC = () => {
 
   /** Toast for a change the user may want to take back right away. */
   const notifyUndoable = useCallback((message: string) => {
-    showToast(message, { label: "실행 취소", onAction: undo });
-  }, [showToast, undo]);
+    showHistoryToast(message, "실행 취소", undo);
+  }, [showHistoryToast, undo]);
 
   // ───────────────────────────────────────────────────────
   // Handlers: navigation / view
@@ -497,6 +526,15 @@ export const CalendarPage: React.FC = () => {
       return;
     }
 
+    // The rule can't follow this drag (평일 → 토요일, "첫째 화요일", 31일…): no 전체 choice.
+    if (todo.repeat !== "none" && !canShiftSeries(todo, ref.occurrenceDate, timing)) {
+      applyTiming(todo.id, ref.occurrenceDate, timing, "this");
+      clearSelection();
+      setSelectedDate(timing.startDate);
+      notifyUndoable("반복 규칙에 맞지 않는 날이라 이 날짜만 옮겼어요");
+      return;
+    }
+
     withScope(
       todo,
       ref.occurrenceDate,
@@ -508,7 +546,7 @@ export const CalendarPage: React.FC = () => {
       },
       revert
     );
-  }, [todos, withScope, applyTiming, clearSelection]);
+  }, [todos, withScope, applyTiming, clearSelection, notifyUndoable]);
 
   // ───────────────────────────────────────────────────────
   // Handlers: edit modal
@@ -547,18 +585,19 @@ export const CalendarPage: React.FC = () => {
   }, [openAddTodoModal, selectedDate]);
 
   /** Enter in quick add: the rule parser reads dates, times and repeats offline. */
-  const handleQuickAdd = useCallback((text: string) => {
+  const handleQuickAdd = useCallback((text: string): boolean => {
     const defaultKind = addMode === "todo" ? "todo" : "schedule";
     const parsed = parseScheduleText(text, { today, selectedDate, defaultKind });
     const result = parseInboxEvent(parsed.event, settings.colorLabels);
 
     if (!result.ok) {
       showToast(result.error);
-      return;
+      return false;
     }
 
     addTodos([result.input]);
     notifyUndoable(`"${result.input.title}" 추가 · ${parsed.understood.join(" · ") || formatShortDate(result.input.date)}`);
+    return true;
   }, [addMode, today, selectedDate, settings.colorLabels, addTodos, showToast, notifyUndoable]);
 
   /** ✨ / Shift+Enter: Gemini reads the sentence (several items at once is fine). */
@@ -621,21 +660,26 @@ export const CalendarPage: React.FC = () => {
     const timer = window.setTimeout(async () => {
       try {
         const result = await notionExportRef.current(todos);
-        if (result?.failed) showToast(describeExport(result));
+        // An export was still running (a big first sync): try again after the
+        // usual delay, so edits made meanwhile still get sent.
+        if (result === null) setNotionRetry(n => n + 1);
+        else if (result.failed) showToast(describeExport(result));
       } catch (error) {
         showToast(`Notion 자동 내보내기 실패: ${error instanceof Error ? error.message : String(error)}`);
       }
     }, NOTION_AUTO_SYNC_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, [todos, settings.notionAutoSync, notion.ready, showToast]);
+  }, [todos, settings.notionAutoSync, notion.ready, showToast, notionRetry]);
 
   const handleCarryOver = useCallback((ids: string[]) => {
     carryOverTodos(ids, today);
     notifyUndoable(`지난 할 일 ${ids.length}개를 오늘로 옮겼어요`);
   }, [carryOverTodos, today, notifyUndoable]);
 
-  const handleOpenMemo = useCallback((memoId: string) => {
+  const handleOpenMemo = useCallback(async (memoId: string) => {
+    // A memo in its own window: bring that window forward.
+    if (await focusDetachedMemo(memoId)) return;
     // The memo window listens for this key and switches to that memo.
     localStorage.setItem(MEMO_FOCUS_KEY, `${memoId}|${Date.now()}`);
     openMemoWindow();
@@ -649,13 +693,18 @@ export const CalendarPage: React.FC = () => {
     if (!todo.sourceId) setSelection([{ todoId: todo.id, occurrenceDate }]);
   }, [goToDate, setSelection]);
 
+  const handleSearchPickMemo = useCallback((memoId: string) => {
+    setSearchOpen(false);
+    handleOpenMemo(memoId);
+  }, [handleOpenMemo]);
+
   // ───────────────────────────────────────────────────────
   // Handlers: keyboard shortcuts on the selection
   // ───────────────────────────────────────────────────────
 
   const handleToggleSelected = useCallback(() => {
-    selection.forEach(ref => toggleDone(ref.todoId, ref.occurrenceDate));
-  }, [selection, toggleDone]);
+    toggleDoneMany(selection);
+  }, [selection, toggleDoneMany]);
 
   const handleEditSelected = useCallback(() => {
     const ref = selection[0];
@@ -944,10 +993,12 @@ export const CalendarPage: React.FC = () => {
       <SearchModal
         open={searchOpen}
         todos={[...todos, ...feedTodos]}
+        memos={memos}
         today={today}
         use24Hour={settings.use24Hour}
         colorLabels={settings.colorLabels}
         onPick={handleSearchPick}
+        onPickMemo={handleSearchPickMemo}
         onClose={() => setSearchOpen(false)}
       />
 

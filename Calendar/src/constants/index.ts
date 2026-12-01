@@ -184,6 +184,8 @@ export const FEED_REFRESH_MS = 6 * 60 * 60 * 1000;
 export const FEED_CACHE_KEY = "cwa:feed-cache";
 /** Memo id a memo window should bring to front (set by the main window). */
 export const MEMO_FOCUS_KEY = "cwa:memo-focus";
+/** Window label → memo id for each memo shown in its own window right now. */
+export const DETACHED_MEMOS_KEY = "cwa:detached-memos";
 export const LAST_UPDATE_CHECK_KEY = "cwa:last-update-check";
 
 export const FONT_SIZE_MIN = 11;

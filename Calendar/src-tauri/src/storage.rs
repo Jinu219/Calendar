@@ -9,6 +9,7 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use tauri::{AppHandle, Manager};
@@ -18,6 +19,9 @@ const BACKUP_DIR: &str = "backups";
 const BACKUP_PREFIX: &str = "calendar-backup-";
 const BACKUPS_TO_KEEP: usize = 7;
 const MAX_FEED_BYTES: usize = 5 * 1024 * 1024;
+/// Whole request, body included. Without it a stalled server would leave the feed
+/// "loading" forever, since the WebView keeps it in flight until this returns.
+const FEED_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(crate) fn app_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
@@ -153,19 +157,51 @@ pub async fn fetch_calendar_feed(url: String) -> Result<String, String> {
         return Err("http(s) 또는 webcal 주소만 구독할 수 있습니다".into());
     }
 
-    let response = reqwest::get(&url).await.map_err(|err| err.to_string())?;
+    let client = reqwest::Client::builder()
+        .timeout(FEED_TIMEOUT)
+        .build()
+        .map_err(|err| err.to_string())?;
+
+    let mut response = client.get(&url).send().await.map_err(feed_error)?;
 
     if !response.status().is_success() {
         return Err(format!("서버 응답 {}", response.status()));
     }
 
-    let bytes = response.bytes().await.map_err(|err| err.to_string())?;
+    let too_big = || "캘린더 파일이 너무 큽니다 (5MB 초과)".to_string();
 
-    if bytes.len() > MAX_FEED_BYTES {
-        return Err("캘린더 파일이 너무 큽니다 (5MB 초과)".into());
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_FEED_BYTES as u64)
+    {
+        return Err(too_big());
+    }
+
+    // Read in chunks so an oversized (or endless) body is cut off at the cap
+    // instead of being buffered whole before the size check.
+    let mut bytes = Vec::new();
+
+    while let Some(chunk) = response.chunk().await.map_err(feed_error)? {
+        if bytes.len() + chunk.len() > MAX_FEED_BYTES {
+            return Err(too_big());
+        }
+
+        bytes.extend_from_slice(&chunk);
     }
 
     Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The feed's error line in the settings shows this as is.
+fn feed_error(err: reqwest::Error) -> String {
+    if err.is_timeout() {
+        format!(
+            "서버가 {}초 안에 응답하지 않았습니다",
+            FEED_TIMEOUT.as_secs()
+        )
+    } else {
+        err.to_string()
+    }
 }
 
 #[cfg(test)]

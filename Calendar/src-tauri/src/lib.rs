@@ -10,26 +10,27 @@ use std::{
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, WebviewWindow, WindowEvent,
 };
 use tauri_plugin_autostart::ManagerExt;
 
 mod gemini;
 mod hotkey;
 mod inbox;
+mod links;
 mod notion;
 mod storage;
 mod vault;
 
 #[cfg(target_os = "windows")]
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     UI::WindowsAndMessaging::{
         CallWindowProcW, DefWindowProcW, GetClassNameW, GetForegroundWindow, GetWindowLongW,
         IsIconic, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, ShowWindow, GWLP_WNDPROC,
         GWL_EXSTYLE, GWL_STYLE, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SW_RESTORE, WINDOWPOS, WM_WINDOWPOSCHANGING, WNDPROC,
-        WS_EX_NOACTIVATE, WS_MAXIMIZEBOX, WS_THICKFRAME,
+        SWP_NOMOVE, SWP_NOSIZE, SW_RESTORE, WINDOWPOS, WM_DPICHANGED, WM_WINDOWPOSCHANGING,
+        WNDPROC, WS_EX_NOACTIVATE, WS_MAXIMIZEBOX, WS_THICKFRAME,
     },
 };
 
@@ -37,6 +38,8 @@ const MAIN_WINDOW_LABEL: &str = "main";
 const TRAY_ID: &str = "main_tray";
 const AUTOSTART_ON_LABEL: &str = "시작프로그램: ON";
 const AUTOSTART_OFF_LABEL: &str = "시작프로그램: OFF";
+/// Tells the WebView (`useSettings`) that the tray menu changed autostart.
+const AUTOSTART_CHANGED_EVENT: &str = "autostart-changed";
 
 struct AutostartItem(Mutex<tauri::menu::MenuItem<tauri::Wry>>);
 
@@ -77,15 +80,29 @@ fn update_autostart_menu(app: &AppHandle, enabled: bool) {
     }
 }
 
+/// Shows the main window, restoring it first if it is minimized. A minimized window
+/// still reports itself as visible and has no taskbar button by default, so after
+/// Win+D/Win+M in "항상 위" mode (the desktop-mode watchdog doesn't run there) the
+/// tray and hotkey would otherwise have no way to bring it back.
+fn reveal_main_window(window: &WebviewWindow) {
+    if window.is_minimized().unwrap_or(false) {
+        let _ = window.unminimize();
+    }
+
+    let _ = window.show();
+}
+
 fn toggle_main_window(app: &AppHandle) {
     let Some(window) = main_window(app) else {
         return;
     };
 
-    if window.is_visible().unwrap_or(false) {
+    let on_screen = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+
+    if on_screen {
         let _ = window.hide();
     } else {
-        let _ = window.show();
+        reveal_main_window(&window);
     }
 }
 
@@ -125,6 +142,29 @@ unsafe extern "system" fn snap_lock_wndproc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    // Moving to a monitor with a different DPI scale legitimately needs a resize, so
+    // the fixed size is re-synced here, before the original proc (tao) runs its
+    // SetWindowPos for the new DPI. Doing it in WindowEvent::ScaleFactorChanged is
+    // too early: tao raises that event before resizing, so outer_size() there is
+    // still the old-DPI size and the veto below would block the DPI resize (a widget
+    // restored onto a 100% monitor stayed 1.5x large). Windows' suggested rect is
+    // used rather than the event's new_inner_size because on Windows 11 tao applies
+    // exactly this rect; on Windows 10 tao's own size differs at most by rounding.
+    if msg == WM_DPICHANGED {
+        let suggested = lparam.0 as *const RECT;
+
+        if !suggested.is_null() {
+            let width = (*suggested).right - (*suggested).left;
+            let height = (*suggested).bottom - (*suggested).top;
+
+            if width > 0 && height > 0 {
+                if let Ok(mut fixed) = FIXED_WINDOW_SIZE.lock() {
+                    *fixed = (width, height);
+                }
+            }
+        }
+    }
+
     if msg == WM_WINDOWPOSCHANGING {
         let pos = lparam.0 as *mut WINDOWPOS;
 
@@ -277,7 +317,11 @@ fn configure_tray(app: &mut tauri::App) -> tauri::Result<()> {
                     let _ = autolaunch.disable();
                 }
 
-                update_autostart_menu(app, autolaunch.is_enabled().unwrap_or(false));
+                let actual = autolaunch.is_enabled().unwrap_or(false);
+                update_autostart_menu(app, actual);
+                // The settings switch only reads the OS state on mount; without
+                // this it would keep showing the opposite of what the tray just set.
+                let _ = app.emit(AUTOSTART_CHANGED_EVENT, actual);
             }
             "quit" => app.exit(0),
             _ => {}
@@ -304,8 +348,7 @@ pub fn run() {
         // notifications is clicked) brings the running widget forward instead.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = main_window(app) {
-                let _ = window.unminimize();
-                let _ = window.show();
+                reveal_main_window(&window);
                 let _ = window.set_focus();
             }
         }))
@@ -340,18 +383,9 @@ pub fn run() {
                 }
             }
 
-            // Moving the window to a monitor with a different DPI scale legitimately
-            // needs a resize; re-sync the snap-lock's fixed size so that isn't vetoed.
-            #[cfg(target_os = "windows")]
-            if window.label() == MAIN_WINDOW_LABEL {
-                if let WindowEvent::ScaleFactorChanged { .. } = event {
-                    if let Ok(size) = window.outer_size() {
-                        if let Ok(mut fixed) = FIXED_WINDOW_SIZE.lock() {
-                            *fixed = (size.width as i32, size.height as i32);
-                        }
-                    }
-                }
-            }
+            // No ScaleFactorChanged handler for the snap-lock size: it runs before tao
+            // resizes and would store the stale size again. snap_lock_wndproc re-syncs
+            // it on WM_DPICHANGED instead.
         })
         .invoke_handler(tauri::generate_handler![
             get_autostart_status,
@@ -370,6 +404,7 @@ pub fn run() {
             storage::open_backup_dir,
             storage::fetch_calendar_feed,
             inbox::take_inbox,
+            links::open_url,
             gemini::set_gemini_api_key,
             gemini::has_gemini_api_key,
             gemini::delete_gemini_api_key,

@@ -7,6 +7,9 @@ import { loadJson } from "../utils";
 /** How much of the window must stay on some monitor for a saved position to be reused. */
 const MIN_VISIBLE_PX = 120;
 
+/** Where Windows parks a minimized window (both coordinates). */
+const MINIMIZED_COORD = -32000;
+
 /**
  * Whether a window at (x, y) would still be grabbable on the current monitor
  * layout. A position saved on a monitor that has since been unplugged would
@@ -57,21 +60,25 @@ export const useWindowPosition = () => {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    // The title bar can always be dragged, so every move is remembered.
+    // The title bar can always be dragged, so every move is remembered, except
+    // minimizing: that "moves" the window to (-32000, -32000), and saving it would
+    // make the next start discard the real position as off-screen.
+    const save = async (x: number, y: number) => {
+      if (x <= MINIMIZED_COORD && y <= MINIMIZED_COORD) return;
+      if (await appWin.isMinimized().catch(() => false)) return;
+
+      localStorage.setItem(WIN_POS_KEY, JSON.stringify({ x, y }));
+    };
+
     const unlistenPromise = appWin.onMoved(({ payload }) => {
       if (timer) {
         clearTimeout(timer);
       }
 
       timer = setTimeout(() => {
-        try {
-          localStorage.setItem(
-            WIN_POS_KEY,
-            JSON.stringify({ x: payload.x, y: payload.y })
-          );
-        } catch (error) {
+        save(payload.x, payload.y).catch(error => {
           console.error("Failed to persist window position:", error);
-        }
+        });
       }, 500);
     });
 

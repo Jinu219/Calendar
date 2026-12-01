@@ -84,6 +84,8 @@ const toTodoUpdates = (form: EventFormData): Partial<Todo> => {
     allDay,
     startTime: allDay ? undefined : form.startTime,
     endTime: allDay ? undefined : form.endTime,
+    // A due time ("6시까지") would otherwise win over the new start time.
+    ...(allDay ? {} : { todoTime: undefined }),
     reminderMinutes: reminderToMinutes(form.reminder),
     ...repeatFieldsFromForm(form),
   };

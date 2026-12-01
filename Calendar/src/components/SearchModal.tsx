@@ -1,11 +1,12 @@
 // ═══════════════════════════════════════════════════════════
-// SearchModal — find an item by title (Ctrl+F) and jump to it
+// SearchModal — find an item or a memo (Ctrl+F) and jump to it
 // ═══════════════════════════════════════════════════════════
 
 import React, { useMemo, useState } from "react";
-import type { Todo } from "../types";
+import type { Memo, Todo } from "../types";
 import {
   describeRepeat,
+  findMemoLine,
   formatShortDate,
   getTodoStartDate,
   getTodoTimeLabel,
@@ -17,21 +18,33 @@ import { ModalShell } from "./ModalShell";
 interface SearchModalProps {
   open: boolean;
   todos: Todo[];
+  memos: Memo[];
   today: string;
   use24Hour: boolean;
   colorLabels: Record<string, string>;
   onPick: (todo: Todo, date: string) => void;
+  onPickMemo: (memoId: string) => void;
   onClose: () => void;
 }
 
-interface SearchResult {
-  todo: Todo;
-  /** The occurrence to jump to: the next one for a series, else the item's date. */
-  date: string;
-  upcoming: boolean;
-}
+type SearchResult =
+  | {
+      kind: "todo";
+      todo: Todo;
+      /** The occurrence to jump to: the next one for a series, else the item's date. */
+      date: string;
+      upcoming: boolean;
+    }
+  | {
+      kind: "memo";
+      memo: Memo;
+      /** 1-based, as on the memo tabs. */
+      number: number;
+      line: string;
+    };
 
 const MAX_RESULTS = 50;
+const MAX_MEMO_RESULTS = 10;
 const LOOKAHEAD_DAYS = 730;
 
 const occurrenceToShow = (todo: Todo, today: string): string => {
@@ -43,10 +56,12 @@ const occurrenceToShow = (todo: Todo, today: string): string => {
 
 const SearchModalContent: React.FC<Omit<SearchModalProps, "open">> = ({
   todos,
+  memos,
   today,
   use24Hour,
   colorLabels,
   onPick,
+  onPickMemo,
   onClose,
 }) => {
   const [query, setQuery] = useState("");
@@ -56,7 +71,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, "open">> = ({
     const q = query.trim().toLocaleLowerCase("ko-KR");
     if (!q) return [];
 
-    return todos
+    const todoResults: SearchResult[] = todos
       .filter(todo =>
         todo.title.toLocaleLowerCase("ko-KR").includes(q) ||
         todo.subtasks?.some(s => s.title.toLocaleLowerCase("ko-KR").includes(q)) ||
@@ -64,7 +79,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, "open">> = ({
       )
       .map(todo => {
         const date = occurrenceToShow(todo, today);
-        return { todo, date, upcoming: date >= today };
+        return { kind: "todo" as const, todo, date, upcoming: date >= today };
       })
       // Upcoming first (soonest first), then the past (most recent first).
       .sort((a, b) =>
@@ -73,19 +88,31 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, "open">> = ({
           : a.upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)
       )
       .slice(0, MAX_RESULTS);
-  }, [query, todos, today, colorLabels]);
+
+    // Memos after the items: the first matching line of each, as read.
+    const memoResults: SearchResult[] = [];
+    memos.forEach((memo, index) => {
+      if (memoResults.length >= MAX_MEMO_RESULTS) return;
+      const line = findMemoLine(memo.content, q);
+      if (line !== null) memoResults.push({ kind: "memo", memo, number: index + 1, line });
+    });
+
+    return [...todoResults, ...memoResults];
+  }, [query, todos, memos, today, colorLabels]);
 
   const pick = (result: SearchResult | undefined) => {
-    if (result) onPick(result.todo, result.date);
+    if (!result) return;
+    if (result.kind === "todo") onPick(result.todo, result.date);
+    else onPickMemo(result.memo.id);
   };
 
   return (
-    <ModalShell title="🔍 일정 검색" onClose={onClose} className="search-modal">
+    <ModalShell title="🔍 일정·메모 검색" onClose={onClose} className="search-modal">
       <div className="modal-body">
         <input
           className="todo-input modal-input"
           type="search"
-          placeholder="제목, 체크리스트, 카테고리 이름으로 찾기"
+          placeholder="제목, 체크리스트, 카테고리, 메모 내용으로 찾기"
           aria-label="검색어"
           aria-controls="search-results"
           aria-activedescendant={results[active] ? `search-result-${active}` : undefined}
@@ -110,23 +137,41 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, "open">> = ({
         />
 
         {query.trim() && results.length === 0 && (
-          <p className="todo-empty">찾는 일정이 없어요.</p>
+          <p className="todo-empty">찾는 일정이나 메모가 없어요.</p>
         )}
 
         <ul className="search-results" id="search-results" role="listbox" aria-label="검색 결과">
           {results.map((result, index) => {
+            const isActive = index === active;
+            const optionProps = {
+              id: `search-result-${index}`,
+              role: "option" as const,
+              "aria-selected": isActive,
+              onMouseEnter: () => setActive(index),
+              onClick: () => pick(result),
+            };
+
+            if (result.kind === "memo") {
+              return (
+                <li key={`memo-${result.memo.id}`} {...optionProps} className={`search-result ${isActive ? "active" : ""}`}>
+                  <span className="todo-color-bar" style={{ background: result.memo.color }} aria-hidden="true" />
+                  <span className="search-result-title">{result.line}</span>
+                  <span className="search-result-meta">
+                    📝 메모 {result.number}
+                    {result.memo.linkedDate && ` · ${formatShortDate(result.memo.linkedDate)}`}
+                  </span>
+                </li>
+              );
+            }
+
             const time = getTodoTimeLabel(result.todo, use24Hour);
             const repeat = result.todo.repeat !== "none" ? describeRepeat(result.todo) : "";
 
             return (
               <li
                 key={result.todo.id}
-                id={`search-result-${index}`}
-                role="option"
-                aria-selected={index === active}
-                className={`search-result ${index === active ? "active" : ""} ${result.upcoming ? "" : "past"}`}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => pick(result)}
+                {...optionProps}
+                className={`search-result ${isActive ? "active" : ""} ${result.upcoming ? "" : "past"}`}
               >
                 <span className="todo-color-bar" style={{ background: result.todo.color }} aria-hidden="true" />
                 <span className="search-result-title">{result.todo.title}</span>
@@ -141,7 +186,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, "open">> = ({
           })}
         </ul>
 
-        <p className="sg-hint">↑↓로 고르고 Enter를 누르면 그 날짜로 이동합니다.</p>
+        <p className="sg-hint">↑↓로 고르고 Enter를 누르면 그 날짜로 이동하거나 메모를 엽니다.</p>
       </div>
     </ModalShell>
   );

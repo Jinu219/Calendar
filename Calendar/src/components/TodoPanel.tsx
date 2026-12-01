@@ -28,7 +28,8 @@ interface TodoPanelProps {
   overdue: Todo[];
   linkedMemos: Memo[];
   quickAddRef: React.RefObject<HTMLInputElement | null>;
-  onQuickAdd: (text: string) => void;
+  /** True when the item was added (the input is then cleared; on an error the text stays to fix). */
+  onQuickAdd: (text: string) => boolean;
   /** Gemini is set up: offer ✨ (and Shift+Enter) for sentences the rules don't get. */
   aiReady: boolean;
   /** Resolves true when items were added (the input is then cleared). */
@@ -130,10 +131,10 @@ export const TodoPanel: React.FC<TodoPanelProps> = ({
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickText.trim()) return;
+    // While ✨ is reading this sentence, Enter would add it a second time.
+    if (!quickText.trim() || aiBusy) return;
 
-    onQuickAdd(quickText);
-    setQuickText("");
+    if (onQuickAdd(quickText)) setQuickText("");
   };
 
   const handleAiQuickAdd = async () => {
@@ -142,7 +143,8 @@ export const TodoPanel: React.FC<TodoPanelProps> = ({
 
     setAiBusy(true);
     try {
-      if (await onAiQuickAdd(text)) setQuickText("");
+      // Clear only if the field still holds that sentence (the user may be typing the next one).
+      if (await onAiQuickAdd(text)) setQuickText(prev => (prev.trim() === text ? "" : prev));
     } finally {
       setAiBusy(false);
     }

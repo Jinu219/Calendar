@@ -11,6 +11,7 @@ import type {
   Todo,
 } from "../types";
 import {
+  canShiftSeries,
   createId,
   endSeriesBefore,
   getTodoStartDate,
@@ -88,6 +89,19 @@ const withDate = (dates: string[] | undefined, date: string): string[] =>
 const withoutDate = (dates: string[] | undefined, date: string): string[] | undefined => {
   const next = dates?.filter(d => d !== date);
   return next && next.length > 0 ? next : undefined;
+};
+
+/** Flip done: the item itself, or one occurrence of a series. */
+const toggledDone = (todo: Todo, occurrenceDate?: string): Todo => {
+  if (todo.repeat === "none") return { ...todo, done: !todo.done };
+
+  const date = occurrenceDate ?? getTodoStartDate(todo);
+  return {
+    ...todo,
+    doneDates: isOccurrenceDone(todo, date)
+      ? withoutDate(todo.doneDates, date)
+      : withDate(todo.doneDates, date),
+  };
 };
 
 /**
@@ -204,18 +218,16 @@ export function useTodos() {
 
   /** Toggle completion of one occurrence (the whole todo when it doesn't repeat). */
   const toggleDone = useCallback((id: string, occurrenceDate?: string) => {
-    mutate(prev => prev.map(t => {
-      if (t.id !== id) return t;
-      if (t.repeat === "none") return { ...t, done: !t.done };
+    mutate(prev => prev.map(t => t.id === id ? toggledDone(t, occurrenceDate) : t));
+  }, [mutate]);
 
-      const date = occurrenceDate ?? getTodoStartDate(t);
-      return {
-        ...t,
-        doneDates: isOccurrenceDone(t, date)
-          ? withoutDate(t.doneDates, date)
-          : withDate(t.doneDates, date),
-      };
-    }));
+  /** Several items at once (a selection), as one undo step. */
+  const toggleDoneMany = useCallback((refs: OccurrenceRef[]) => {
+    if (refs.length === 0) return;
+    mutate(prev => refs.reduce(
+      (list, ref) => list.map(t => t.id === ref.todoId ? toggledDone(t, ref.occurrenceDate) : t),
+      prev
+    ));
   }, [mutate]);
 
   const deleteTodo = useCallback((id: string) => {
@@ -304,7 +316,8 @@ export function useTodos() {
       const todo = prev.find(t => t.id === id);
       if (!todo) return prev;
 
-      if (scope === "this" && todo.repeat !== "none") {
+      // A series whose rule can't follow the drag moves this occurrence only.
+      if (todo.repeat !== "none" && (scope === "this" || !canShiftSeries(todo, occurrenceDate, timing))) {
         return detachOccurrence(prev, id, occurrenceDate, timingToFields(timing));
       }
 
@@ -342,6 +355,7 @@ export function useTodos() {
     addTodos,
     updateTodo,
     toggleDone,
+    toggleDoneMany,
     deleteTodo,
     removeOccurrences,
     deleteFollowing,

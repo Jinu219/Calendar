@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   continueList,
   cycleHeading,
+  findMemoLine,
   indentSelection,
   lineEndOffset,
   lineIndexAt,
@@ -74,11 +75,58 @@ describe("parseInline", () => {
   });
 });
 
+describe("links", () => {
+  const link = (text: string, href = text, extra = {}) => ({ text, href, ...extra });
+
+  it("turns a typed address into a link", () => {
+    expect(parseInline("자료: https://pknu.ac.kr/main 참고")).toEqual([
+      { text: "자료: " },
+      link("https://pknu.ac.kr/main"),
+      { text: " 참고" },
+    ]);
+    expect(parseInline("www.google.com")).toEqual([link("www.google.com", "https://www.google.com")]);
+  });
+
+  it("stops at a Korean particle, sentence punctuation or the sentence's own bracket", () => {
+    expect(parseInline("https://naver.com에서 확인")).toEqual([link("https://naver.com"), { text: "에서 확인" }]);
+    expect(parseInline("여기 https://a.com/x.")).toEqual([{ text: "여기 " }, link("https://a.com/x"), { text: "." }]);
+    expect(parseInline("(https://a.com/x)")).toEqual([{ text: "(" }, link("https://a.com/x"), { text: ")" }]);
+    expect(parseInline("https://en.wikipedia.org/wiki/Foo_(bar)")).toEqual([link("https://en.wikipedia.org/wiki/Foo_(bar)")]);
+  });
+
+  it("reads [글자](주소) and keeps styles around a link", () => {
+    expect(parseInline("[노션 페이지](https://notion.so/p?x=1) 보기")).toEqual([
+      link("노션 페이지", "https://notion.so/p?x=1"),
+      { text: " 보기" },
+    ]);
+    expect(parseInline("**https://a.com**")).toEqual([link("https://a.com", "https://a.com", { bold: true })]);
+  });
+
+  it("leaves things that only look like addresses alone", () => {
+    expect(parseInline("abcwww.x.com")).toEqual([{ text: "abcwww.x.com" }]);
+    expect(parseInline("https:// 띄움")).toEqual([{ text: "https:// 띄움" }]);
+    expect(parseInline("mailto:a@b.com")).toEqual([{ text: "mailto:a@b.com" }]);
+  });
+
+  it("shows a link's label in previews", () => {
+    expect(memoPreviewText("[수업 자료](https://lms.pknu.ac.kr) 확인")).toBe("수업 자료 확인");
+  });
+});
+
 describe("memoPreviewText", () => {
   it("shows the first line without marks", () => {
     expect(memoPreviewText("\n# **수문학** 보고서\n- 나머지")).toBe("수문학 보고서");
     expect(memoPreviewText("- [ ] ~~우유~~ 사기")).toBe("우유 사기");
     expect(memoPreviewText("  \n")).toBe("");
+  });
+});
+
+describe("findMemoLine", () => {
+  it("finds the first matching line as read, ignoring marks and case", () => {
+    expect(findMemoLine("# 장보기\n- [ ] **우유** 2개\n- 빵", "우유 2")).toBe("우유 2개");
+    expect(findMemoLine("Meeting NOTES", "notes")).toBe("Meeting NOTES");
+    expect(findMemoLine("- 사과", "배")).toBeNull();
+    expect(findMemoLine("아무거나", "  ")).toBeNull();
   });
 });
 

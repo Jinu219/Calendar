@@ -95,7 +95,8 @@ export function useBackup() {
       if (!path) return null;
 
       const contents = await invoke<string>("read_text_file", { path });
-      const parsed: unknown = JSON.parse(contents);
+      // A file saved as "UTF-8 with BOM" (older Notepad, PowerShell 5) starts with U+FEFF.
+      const parsed: unknown = JSON.parse(contents.replace(/^\uFEFF/, ""));
 
       if (!isBackupPayload(parsed) || !Array.isArray(parsed.todos)) {
         return { ok: false, message: "Calendar 백업 파일이 아니에요" };

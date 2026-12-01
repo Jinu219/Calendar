@@ -115,6 +115,10 @@ export function installBrowserPreviewMocks() {
         return "Win+Alt+C";
       case "set_tray_tooltip":
         return true;
+      // Memo links: a new browser tab stands in for the default browser.
+      case "open_url":
+        window.open(String((args as { url?: string })?.url ?? ""), "_blank", "noopener");
+        return null;
       // Any subscription URL gets a small demo calendar, to exercise the feed UI.
       case "fetch_calendar_feed":
         return DEMO_ICS;

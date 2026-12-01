@@ -1,7 +1,7 @@
 import React from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MemoBoard } from "../components";
-import { usePreventBrowserBehaviors } from "../hooks";
+import { useFollowTextSettings, usePreventBrowserBehaviors } from "../hooks";
 
 export const MemoWindowPage: React.FC = () => {
   const params = new URLSearchParams(window.location.search);
@@ -9,6 +9,7 @@ export const MemoWindowPage: React.FC = () => {
   const detached = params.get("detached") === "true";
 
   usePreventBrowserBehaviors();
+  useFollowTextSettings();
 
   const handleStartDrag = async (
     event: React.MouseEvent<HTMLButtonElement>
@@ -23,7 +24,7 @@ export const MemoWindowPage: React.FC = () => {
   };
 
   return (
-    <div className="memo-window-root">
+    <div className={`memo-window-root ${detached ? "detached" : ""}`}>
       <button
         type="button"
         className="memo-window-drag-handle"

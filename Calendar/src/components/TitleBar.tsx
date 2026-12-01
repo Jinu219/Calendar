@@ -77,7 +77,9 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({
   }, []);
 
   const handleDragStart = useCallback(async (e: React.MouseEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button, input")) {
+    // Controls and the popovers that open from the bar (🏷 categories) are
+    // clicked, not dragged — a drag there would swallow the click.
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, label, select, .category-popover")) {
       return;
     }
 

@@ -35,6 +35,8 @@ export interface InlineSpan {
   bold?: boolean;
   italic?: boolean;
   strike?: boolean;
+  /** A web address this text links to (a typed URL, or [글자](주소)). */
+  href?: string;
 }
 
 /** One replacement in the memo text and the selection to set afterwards. */
@@ -129,7 +131,49 @@ const findCloser = (text: string, mark: string, from: number): number => {
   return -1;
 };
 
-/** Split one line of text into styled spans. Unmatched marks stay as typed. */
+// ── Links ───────────────────────────────────────────────────
+
+/** [글자](https://…) */
+const MARKDOWN_LINK = /^\[([^\]\n]+)\]\((https?:\/\/[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\)/i;
+/**
+ * A typed address. ASCII only, so a Korean particle right after it
+ * ("https://naver.com에서") isn't taken as part of it; no "*" either, so
+ * "**https://a.com**" still reads as bold.
+ */
+const BARE_URL = /^(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:/?#[\]@!$&'()+,;=%]+/i;
+const TRAILING_PUNCTUATION = /[.,!?;:'"]+$/;
+
+const count = (text: string, ch: string) => text.split(ch).length - 1;
+
+/** Leave out sentence punctuation after an address, and a ")" that closes the sentence's own "(". */
+const trimUrl = (raw: string): string => {
+  let url = raw.replace(TRAILING_PUNCTUATION, "");
+  while (url.endsWith(")") && count(url, "(") < count(url, ")")) {
+    url = url.slice(0, -1).replace(TRAILING_PUNCTUATION, "");
+  }
+  return url;
+};
+
+/** A link starting at `i`: its length in the text, what to show, and where it goes. */
+const matchLink = (text: string, i: number): { length: number; label: string; href: string } | null => {
+  const rest = text.slice(i);
+
+  const markdown = MARKDOWN_LINK.exec(rest);
+  if (markdown) return { length: markdown[0].length, label: markdown[1], href: markdown[2] };
+
+  // A typed address starts a word: not the "www." in "abcwww.x" or the end of "x-https://".
+  if (i > 0 && /[A-Za-z0-9\-_.@/]/.test(text[i - 1])) return null;
+
+  const bare = BARE_URL.exec(rest);
+  if (!bare) return null;
+
+  const url = trimUrl(bare[0]);
+  const isWww = url.toLowerCase().startsWith("www.");
+  if (url.length <= (isWww ? "www.".length : "https://".length)) return null;
+  return { length: url.length, label: url, href: isWww ? `https://${url}` : url };
+};
+
+/** Split one line of text into styled spans and links. Unmatched marks stay as typed. */
 export const parseInline = (text: string, style: Omit<InlineSpan, "text"> = {}): InlineSpan[] => {
   const spans: InlineSpan[] = [];
   let plain = "";
@@ -140,6 +184,15 @@ export const parseInline = (text: string, style: Omit<InlineSpan, "text"> = {}):
 
   let i = 0;
   while (i < text.length) {
+    // An address is taken whole, so marks inside it ("~" in a path) don't style it.
+    const link = matchLink(text, i);
+    if (link) {
+      flush();
+      spans.push({ text: link.label, ...style, href: link.href });
+      i += link.length;
+      continue;
+    }
+
     let matched = false;
 
     for (const { mark, flag } of MARKS) {
@@ -168,11 +221,25 @@ export const parseInline = (text: string, style: Omit<InlineSpan, "text"> = {}):
   return spans;
 };
 
+/** A memo line as read, without its marks. */
+const plainLine = (line: string): string =>
+  parseInline(parseMemoLine(line).text).map(span => span.text).join("").trim();
+
+/** The first line (without marks) that contains `query`, ignoring case; null if none. */
+export const findMemoLine = (content: string, query: string): string | null => {
+  const q = query.trim().toLocaleLowerCase("ko-KR");
+  if (!q) return null;
+  for (const raw of content.split("\n")) {
+    const text = plainLine(raw);
+    if (text && text.toLocaleLowerCase("ko-KR").includes(q)) return text;
+  }
+  return null;
+};
+
 /** First non-empty line without any marks — for one-line previews. */
 export const memoPreviewText = (content: string): string => {
   const line = content.split("\n").find(item => item.trim());
-  if (!line) return "";
-  return parseInline(parseMemoLine(line).text).map(span => span.text).join("").trim();
+  return line ? plainLine(line) : "";
 };
 
 // ── Lines and offsets ───────────────────────────────────────

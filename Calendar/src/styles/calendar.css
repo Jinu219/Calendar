@@ -1,0 +1,201 @@
+/* Calendar grid, FullCalendar overrides, today styles, event states */
+
+/* ════════════════════════════════════════════
+   Main
+   ════════════════════════════════════════════ */
+.main-panel { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+
+.app-body {
+  flex:1; display:flex; overflow:hidden; gap:0; padding:4px;
+}
+
+/* ════════════════════════════════════════════
+   Calendar
+   ════════════════════════════════════════════ */
+.calendar-wrap { flex:1; min-width:0;  border-radius:var(--radius-md); position: relative; }
+
+.edit-mode-badge {
+  position:absolute; top:6px; left:50%; transform:translateX(-50%);
+  z-index:10; background:color-mix(in srgb,var(--accent) 85%,black 5%);
+  color:#fff; font-size: var(--fs-xs); font-weight:600; border-radius:20px;
+  padding:3px 12px; pointer-events:none; letter-spacing:.3px;
+}
+
+/* ── TodoPanel Resize Handle ── */
+.resize-handle {
+  width: 8px;
+  min-width: 8px;
+  flex-shrink: 0;
+  position: relative;
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+  transition: opacity 0.18s ease, background 0.18s ease;
+}
+
+.resize-handle.visible {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: col-resize;
+}
+
+.resize-handle.visible::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--glass-border);
+}
+
+.resize-handle.visible:hover::before,
+.resize-handle.active::before {
+  background: var(--accent);
+}
+
+.resize-handle.active {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* ════════════════════════════════════════════
+   FullCalendar Overrides
+   ════════════════════════════════════════════ */
+.fc { height:100% !important; font-family:var(--font) !important; }
+.fc-theme-standard .fc-scrollgrid { border:none !important; background:transparent; }
+.fc td, .fc th { border-color:var(--glass-border) !important; }
+
+.fc .fc-toolbar-title {
+  font-family:'Playfair Display',serif !important;
+  font-size:15px !important; color:var(--text-primary) !important;
+}
+
+.fc .fc-button {
+  background:rgba(255,255,255,.18) !important;
+  border:1px solid var(--glass-border) !important;
+  color:var(--text-primary) !important;
+  border-radius:7px !important; font-size: var(--fs-sm) !important; padding:3px 9px !important;
+  transition:all .15s;
+}
+.fc .fc-button:hover,
+.fc .fc-button-primary:not(:disabled).fc-button-active {
+  background:linear-gradient(135deg,var(--mid),var(--accent)) !important;
+  color:#fff !important; border-color:transparent !important;
+}
+
+.fc .fc-col-header-cell {
+  background:rgba(255,200,220,.10); font-weight:500; font-size: var(--fs-sm);
+  color:var(--text-primary);
+}
+
+/* Saturday / Sunday column headers */
+.fc .fc-col-header-cell.fc-day-sat { color:#3b82f6 !important; font-weight:600; }
+.fc .fc-col-header-cell.fc-day-sun { color:#ef4444 !important; font-weight:600; }
+
+/* Day cells */
+.fc .fc-daygrid-day { background:rgba(255,255,255,.03); transition:background .15s; }
+.fc .fc-daygrid-day:hover { background:color-mix(in srgb,var(--mid) 12%,transparent); }
+
+/* Saturday cell */
+.fc .fc-daygrid-day.saturday-cell {
+  background:rgba(59,130,246,0.06) !important;
+}
+.fc .fc-daygrid-day.saturday-cell .fc-daygrid-day-number { color:#3b82f6 !important; font-weight:600; }
+
+/* Sunday / Holiday cell */
+.fc .fc-daygrid-day.sunday-cell,
+.fc .fc-daygrid-day.holiday-cell {
+  background:rgba(239,68,68,0.15) !important;
+}
+.fc .fc-daygrid-day.sunday-cell .fc-daygrid-day-number,
+.fc .fc-daygrid-day.holiday-cell .fc-daygrid-day-number { color:#ef4444 !important; font-weight:600; }
+
+/* Holiday event pill */
+.fc .holiday-event { font-size: var(--fs-2xs) !important; opacity:.85; }
+
+.fc .fc-daygrid-day.selected-day {
+  background:color-mix(in srgb,var(--accent) 20%,transparent) !important;
+  outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent); outline-offset:-2px;
+}
+
+/* Day number position */
+/* FullCalendar lays this row out right-to-left (row-reverse), which inverted the
+   왼쪽/오른쪽 setting; a plain row makes flex-start mean left again. */
+.fc .fc-daygrid-day-top   { flex-direction:row; justify-content:var(--day-num-justify) !important; }
+.fc .fc-daygrid-day-number { color:var(--text-primary); font-size: var(--fs-sm); font-weight:400; padding:3px 5px; }
+
+/* ── Today styles ── */
+/* Reset circle that FullCalendar adds */
+.fc .fc-day-today .fc-daygrid-day-number {
+  background:none !important; border-radius:0 !important;
+  width:auto !important; height:auto !important;
+  display:block !important; margin:0 !important; padding:3px 5px;
+}
+
+.today-highlight .fc .fc-day-today {
+  background:color-mix(in srgb,var(--accent) 25%,white 10%) !important;
+}
+.today-highlight .fc .fc-day-today .fc-daygrid-day-number { color:var(--accent); font-weight:800; }
+
+.today-glow .fc .fc-day-today {
+  background:color-mix(in srgb,var(--accent) 15%,transparent) !important;
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),
+             0 0 20px color-mix(in srgb,var(--accent) 28%,transparent);
+}
+.today-glow .fc .fc-day-today .fc-daygrid-day-number { color:var(--accent); font-weight:800; }
+
+.today-elevated .fc .fc-day-today {
+  background:var(--glass-bg) !important;
+  box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 30%,transparent),
+             0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent);
+  border-radius:8px; transform:scale(1.05); z-index:1; position:relative;
+}
+.today-elevated .fc .fc-day-today .fc-daygrid-day-number { font-weight:800; color:var(--accent); }
+
+.today-border .fc .fc-day-today {
+  background:transparent !important;
+  outline:2.5px solid var(--accent); outline-offset:-2px; border-radius:6px;
+}
+.today-border .fc .fc-day-today .fc-daygrid-day-number { color:var(--accent); font-weight:800; }
+
+.fc .fc-event {
+  border:none !important; border-radius:4px !important;
+  font-size: var(--fs-xs) !important; font-weight:500 !important;
+  padding:0px 3px !important; margin:1px 2px !important; cursor:pointer;
+  transition:transform .1s, opacity .1s;
+}
+.fc .fc-event-main-frame { padding:0 !important; margin:0 !important; min-width:0; }
+.fc .fc-event-time {
+  padding:0 !important; margin:0 3px 0 0 !important;
+  flex-shrink:0; white-space:nowrap;
+}
+.fc .fc-event-title-container { padding:0 !important; margin:0 !important; min-width:0; }
+.fc .fc-event-title { padding:0 !important; margin:0 !important; }
+.fc .fc-daygrid-event-dot { display:none; }
+
+.fc .fc-daygrid-more-link {
+  font-size: var(--fs-2xs);
+  color: var(--accent);
+  font-weight: 500;
+  padding: 1px 2px;
+}
+
+.fc .fc-event:hover { transform:translateY(-1px); opacity:.88; }
+
+.fc .fc-timegrid-slot       { height:30px !important; }
+.fc .fc-timegrid-slot-label { font-size: var(--fs-xs); color:var(--text-secondary); }
+.fc .fc-timegrid-now-indicator-line { border-color:var(--accent) !important; }
+.fc .fc-highlight { background:color-mix(in srgb,var(--accent) 18%,transparent) !important; }
+
+/* ════════════════════════════════════════════
+   Calendar events: selection and completion
+   ════════════════════════════════════════════ */
+.fc .fc-event.is-selected {
+  box-shadow: 0 0 0 2px var(--accent), 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  z-index: 3;
+}
+.fc .fc-event.is-done { opacity: .55; }
+.fc .fc-event.is-done .fc-event-title { text-decoration: line-through; }
+.fc .fc-event.is-recurring .fc-event-title::after { content: " ↻"; opacity: .6; }

@@ -135,6 +135,18 @@ export function useMemos() {
     });
   }, []);
 
+  /** Put a deleted memo back where it was (the undo of deleteMemo). */
+  const restoreMemo = useCallback((memo: Memo, index: number) => {
+    setMemos(prev => {
+      if (prev.some(item => item.id === memo.id)) return prev;
+      // Deleting the last memo left an empty one in its place; drop it again.
+      const base = prev.length === 1 && !prev[0].content.trim() && !prev[0].linkedDate ? [] : prev;
+      const next = [...base];
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, memo);
+      return next;
+    });
+  }, []);
+
   const moveMemo = useCallback((fromId: string, toId: string) => {
     if (fromId === toId) return;
 
@@ -159,6 +171,7 @@ export function useMemos() {
     addMemo,
     updateMemo,
     deleteMemo,
+    restoreMemo,
     moveMemo,
   };
 }

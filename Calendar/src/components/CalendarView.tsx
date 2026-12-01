@@ -127,6 +127,9 @@ const CalendarViewComponent: React.FC<CalendarViewProps> = ({
   // Event elements outlive renders, so their right-click listener reads the latest handler.
   const editRef = useRef(onEventDoubleClick);
   editRef.current = onEventDoubleClick;
+  // Read when switching views, so the new view opens on the selected day.
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
   useEffect(() => {
     const api = calendarRef.current?.getApi() ?? null;
@@ -137,12 +140,13 @@ const CalendarViewComponent: React.FC<CalendarViewProps> = ({
 
   // Sync view. FullCalendar re-renders our custom cell content with flushSync,
   // which React rejects (and logs dozens of errors for) inside its commit
-  // phase — so the switch runs on the next tick instead.
+  // phase — so the switch runs on the next tick instead. The view opens on
+  // the selected day (the todo panel shows it), not on FullCalendar's own date.
   useEffect(() => {
     const api = calendarRef.current?.getApi();
     if (!api || api.view.type === view) return;
 
-    const timer = window.setTimeout(() => api.changeView(view));
+    const timer = window.setTimeout(() => api.changeView(view, selectedDateRef.current));
     return () => window.clearTimeout(timer);
   }, [view]);
 
@@ -325,6 +329,8 @@ const CalendarViewComponent: React.FC<CalendarViewProps> = ({
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
         initialView={view}
+        // Coming back from the timeline remounts the calendar: start on the selected day.
+        initialDate={selectedDate}
         locale="ko"
         height="100%"
         editable={true}

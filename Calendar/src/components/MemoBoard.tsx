@@ -1,21 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { COLOR_NAMES, MEMO_COLORS, MEMO_FOCUS_KEY } from "../constants";
+import { DETACHED_MEMOS_KEY, MEMO_FOCUS_KEY } from "../constants";
 import { useMemos, useToast } from "../hooks";
 import {
+  closeDetachedMemo,
   continueList,
   cycleHeading,
+  detachedLabelFor,
   fitOnScreen,
+  focusDetachedMemo,
   formatShortDate,
   indentSelection,
   lineEndOffset,
+  openExternalUrl,
+  readDetachedMemos,
   screenPointOf,
+  setDetachedMemo,
   toggleChecklistLine,
   toggleInlineMark,
   toggleLineFormat,
+  type DetachedMemoMap,
   type MemoEdit,
 } from "../utils";
+import { MemoColorPicker } from "./MemoColorPicker";
 import { MemoRichView } from "./MemoRichView";
 import { Toast } from "./Toast";
 
@@ -45,7 +53,7 @@ const DETACHED_MEMO_HEIGHT = 320;
 const MEMO_PLACEHOLDER =
   "오늘 기억할 것, 공부 메모, 작업 아이디어를 적어보세요.\n" +
   "# 제목 · - 목록 · - [ ] 체크 · **굵게** · ~~취소~~\n" +
-  "Tab 들여쓰기 · Esc 편집 끝";
+  "주소(https://…)는 링크로 · Tab 들여쓰기 · Esc 편집 끝";
 
 type EditMaker = (value: string, start: number, end: number) => MemoEdit | null;
 
@@ -89,7 +97,10 @@ const getAvailableDetachedLabel = async () => {
 
 const closeCurrentWindow = async () => {
   try {
-    await getCurrentWindow().close();
+    const current = getCurrentWindow();
+    // A detached window takes its memo off the map as it goes.
+    setDetachedMemo(current.label, null);
+    await current.close();
   } catch (error) {
     console.error("Failed to close memo window:", error);
   }
@@ -107,9 +118,12 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
     addMemo,
     updateMemo,
     deleteMemo,
+    restoreMemo,
     moveMemo,
   } = useMemos();
   const { toast, showToast, dismissToast } = useToast();
+  // A detached window whose memo was deleted stays open for the undo toast.
+  const [closeAfterToast, setCloseAfterToast] = useState(false);
 
   const dragStateRef = useRef<DragState | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -163,11 +177,25 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
     return () => window.removeEventListener("storage", handleStorage);
   }, [detached]);
 
+  // Which memos are open in their own window (only the memo window shows this).
+  const [detachedMap, setDetachedMap] = useState<DetachedMemoMap>(() => (detached ? {} : readDetachedMemos()));
+  useEffect(() => {
+    if (detached) return;
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === DETACHED_MEMOS_KEY || event.key === null) setDetachedMap(readDetachedMemos());
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [detached]);
+
   const createDetachedMemoWindow = async (
     targetMemoId: string,
     screenX: number,
     screenY: number
   ) => {
+    // One window per memo: dragging it out again brings that window forward.
+    if (await focusDetachedMemo(targetMemoId)) return;
+
     const label = await getAvailableDetachedLabel();
 
     if (!label) {
@@ -199,6 +227,9 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
       shadow: false,
     });
 
+    setDetachedMemo(label, targetMemoId);
+    setDetachedMap(readDetachedMemos());
+
     detachedWindow.once("tauri://created", async () => {
       await detachedWindow.setPosition(position).catch(console.error);
       await detachedWindow.show().catch(console.error);
@@ -206,8 +237,15 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
 
     detachedWindow.once("tauri://error", error => {
       console.error("Failed to create detached memo window:", error);
+      setDetachedMemo(label, null);
+      setDetachedMap(readDetachedMemos());
       showToast(`메모창을 만들지 못했어요: ${String(error)}`);
     });
+  };
+
+  const mergeDetachedMemo = async (targetMemoId: string) => {
+    await closeDetachedMemo(targetMemoId);
+    setDetachedMap(readDetachedMemos());
   };
 
   const handleTabClick = (targetMemoId: string) => {
@@ -302,18 +340,40 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
     setActiveMemoId(newMemoId);
   };
 
+  /** Delete at once, with 실행 취소 in a toast (nothing to undo for an empty memo). */
   const handleDeleteMemo = async () => {
     if (!activeMemo) return;
 
-    deleteMemo(activeMemo.id);
+    const memo = activeMemo;
+    const index = memos.findIndex(item => item.id === memo.id);
+    const isEmpty = !memo.content.trim() && !memo.linkedDate;
+    deleteMemo(memo.id);
 
-    if (detached) {
-      await closeCurrentWindow();
+    if (isEmpty) {
+      if (detached) await closeCurrentWindow();
+      return;
     }
+
+    if (detached) setCloseAfterToast(true);
+    showToast("메모를 지웠어요", {
+      label: "실행 취소",
+      onAction: () => {
+        restoreMemo(memo, index);
+        setActiveMemoId(memo.id);
+        setCloseAfterToast(false);
+      },
+    });
   };
 
+  // The undo window passed without an undo: now close the detached window.
+  useEffect(() => {
+    if (closeAfterToast && !toast) void closeCurrentWindow();
+  }, [closeAfterToast, toast]);
+
   const activeMemoKey = activeMemo?.id;
-  const showEditor = !!activeMemo && (editing || !activeMemo.content.trim());
+  // A memo shown in its own window isn't edited here too.
+  const openElsewhere = !detached && !!activeMemo && detachedLabelFor(detachedMap, activeMemo.id) !== null;
+  const showEditor = !!activeMemo && !openElsewhere && (editing || !activeMemo.content.trim());
 
   /**
    * Apply an edit through the browser's own text insertion, so it fires the
@@ -404,13 +464,18 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
   if (!activeMemo) {
     return (
       <section className="memo-board memo-board-empty">
-        <button
-          type="button"
-          className="memo-empty-add-btn"
-          onClick={handleAddMemo}
-        >
-          + 메모 만들기
-        </button>
+        {detached ? (
+          <p className="memo-empty-note">지운 메모예요</p>
+        ) : (
+          <button
+            type="button"
+            className="memo-empty-add-btn"
+            onClick={handleAddMemo}
+          >
+            + 메모 만들기
+          </button>
+        )}
+        <Toast toast={toast} onDismiss={dismissToast} />
       </section>
     );
   }
@@ -442,6 +507,9 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
             >
               {index + 1}
               {memo.linkedDate && <span className="memo-tab-pin" aria-hidden="true">📅</span>}
+              {detachedLabelFor(detachedMap, memo.id) && (
+                <span className="memo-tab-out" aria-label="따로 띄운 창에서 열림">↗</span>
+              )}
             </button>
           ))}
 
@@ -458,6 +526,31 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
       )}
 
       <div className="memo-paper">
+        {openElsewhere ? (
+          <div className="memo-elsewhere">
+            <p>따로 띄운 창에서 열려 있어요</p>
+            <div className="memo-elsewhere-actions">
+              <button
+                type="button"
+                className="memo-small-action-btn"
+                onClick={() => void focusDetachedMemo(activeMemo.id).then(found => {
+                  if (!found) setDetachedMap(readDetachedMemos());
+                })}
+              >
+                창 보기
+              </button>
+              <button
+                type="button"
+                className="memo-small-action-btn"
+                onClick={() => void mergeDetachedMemo(activeMemo.id)}
+                title="따로 띄운 창을 닫고 여기서 이어서 써요"
+              >
+                여기로 합치기
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {(activeMemo.linkedDate || datePickerOpen) && (
           <div className="memo-date-row">
             <span aria-hidden="true">📅</span>
@@ -505,6 +598,9 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
             content={activeMemo.content}
             onEditLine={startEditingAt}
             onToggleCheck={index => updateMemo(activeMemo.id, { content: toggleChecklistLine(activeMemo.content, index) })}
+            onOpenLink={href => {
+              openExternalUrl(href).catch(error => showToast(`링크를 열지 못했어요: ${String(error)}`));
+            }}
           />
         )}
 
@@ -537,25 +633,11 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
           </div>
         ) : (
         <div className="memo-toolbar">
-          <div className="memo-color-list" role="radiogroup" aria-label="메모 색상">
-            {MEMO_COLORS.map(color => (
-              <button
-                key={color}
-                type="button"
-                role="radio"
-                aria-checked={activeMemo.color === color}
-                className={`memo-color-dot ${
-                  activeMemo.color === color ? "active" : ""
-                }`}
-                style={{ backgroundColor: color }}
-                onClick={() => updateMemo(activeMemo.id, { color })}
-                title={`메모 색상: ${COLOR_NAMES[color] ?? color}`}
-                aria-label={COLOR_NAMES[color] ?? color}
-              />
-            ))}
-          </div>
-
           <div className="memo-action-list">
+            <MemoColorPicker
+              value={activeMemo.color}
+              onChange={color => updateMemo(activeMemo.id, { color })}
+            />
             <button
               type="button"
               className={`memo-icon-btn ${activeMemo.linkedDate ? "active" : ""}`}
@@ -565,7 +647,9 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
             >
               📅
             </button>
+          </div>
 
+          <div className="memo-action-list">
             {detached && (
               <button
                 type="button"
@@ -587,6 +671,8 @@ export const MemoBoard: React.FC<MemoBoardProps> = ({
             </button>
           </div>
         </div>
+        )}
+        </>
         )}
       </div>
 
